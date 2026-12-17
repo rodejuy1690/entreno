@@ -297,6 +297,10 @@
     .ss-card.ss-cont { margin-top: 4px !important; border-top-left-radius: 8px; border-top-right-radius: 8px; }
     .ss-card.ss-open { border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
     .ss-row { box-shadow: inset 3px 0 0 var(--text); padding-left: 10px; margin-left: -12px; }
+    /* Fecha editable: el input nativo queda invisible y se abre con showPicker() */
+    .date-pick { position: relative; display: inline; }
+    .date-pick button { text-decoration: underline dashed; text-underline-offset: 3px; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; }
+    .date-hidden { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
     .icon-btn.on { color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); }
 
     /* ---------- Historial ---------- */
@@ -411,7 +415,7 @@
       </nav>
       <div style="margin-top:auto; padding:0 12px" class="stack">
         <template x-if="draft && view !== 'session'">
-          <button class="live-pill" style="width:100%; justify-content:center" @click="go('session')"><i></i> En curso · <span class="num" x-text="elapsed()"></span></button>
+          <button class="live-pill" style="width:100%; justify-content:center" @click="go('session')"><i></i> <span class="num" x-text="liveLabel()"></span></button>
         </template>
         <p class="small" style="color:var(--steel); overflow:hidden; text-overflow:ellipsis" x-text="user?.email"></p>
       </div>
@@ -423,7 +427,7 @@
         <button class="wordmark" @click="go('home')">ENTRENO</button>
         <span class="grow"></span>
         <template x-if="draft && view !== 'session'">
-          <button class="live-pill" @click="go('session')"><i></i> En curso · <span class="num" x-text="elapsed()"></span></button>
+          <button class="live-pill" @click="go('session')"><i></i> <span class="num" x-text="liveLabel()"></span></button>
         </template>
         <button class="icon-btn" @click="go('ajustes')" aria-label="Ajustes"><svg viewBox="0 0 24 24" x-html="ICONS.ajustes"></svg></button>
       </div>
@@ -440,7 +444,7 @@
               <p class="muted" style="margin-top:12px; max-width:420px" x-text="heroLine()"></p>
               <div class="hero-actions">
                 <template x-if="draft">
-                  <button class="btn btn-red" @click="go('session')">Seguir con <span x-text="draft?.rutina_nombre || 'la sesión'"></span> · <span class="num" x-text="elapsed()"></span></button>
+                  <button class="btn btn-red" @click="go('session')">Seguir con <span x-text="draft?.rutina_nombre || 'la sesión'"></span> · <span class="num" x-text="progressLabel()"></span></button>
                 </template>
                 <template x-if="!draft">
                   <button class="btn btn-red" @click="go('entrenar')">Empezar entrenamiento</button>
@@ -513,10 +517,23 @@
       <div class="page">
         <section class="page-head">
           <p class="micro muted">Empezar</p>
-          <h1 class="h1">¿Qué entrenás hoy?</h1>
+          <h1 class="h1" x-text="fechaNueva === hoy() ? '¿Qué entrenás hoy?' : '¿Qué entrenaste?'"></h1>
         </section>
+        <div class="card" style="margin-bottom:16px; padding:16px 20px; max-width:560px">
+          <label class="label">¿Cuándo?</label>
+          <div style="position:relative">
+            <div class="seg">
+              <button :class="fechaNueva === hoy() && 'on'" @click="fechaNueva = hoy()">Hoy</button>
+              <button :class="fechaNueva === ayer() && 'on'" @click="fechaNueva = ayer()">Ayer</button>
+              <button :class="![hoy(), ayer()].includes(fechaNueva) && 'on'" @click="pickDate($refs.otraFecha)"
+                      x-text="[hoy(), ayer()].includes(fechaNueva) ? 'Otra fecha' : fmtDate(fechaNueva)"></button>
+            </div>
+            <input type="date" class="date-hidden" x-ref="otraFecha" :max="hoy()" x-model="fechaNueva" @change="if (!fechaNueva || fechaNueva > hoy()) fechaNueva = hoy()">
+          </div>
+          <p class="small muted" style="margin-top:8px" x-show="fechaNueva !== hoy()">Carga atrasada: sin cronómetro ni descanso.</p>
+        </div>
         <template x-if="draft">
-          <button class="btn btn-red" style="margin-bottom:16px" @click="go('session')">Seguir con la sesión en curso · <span class="num" x-text="elapsed()"></span></button>
+          <button class="btn btn-red" style="margin-bottom:16px" @click="go('session')">Seguir con la sesión en curso · <span class="num" x-text="progressLabel()"></span></button>
         </template>
         <div class="route-grid">
           <template x-for="r in rutinas.filter(r => r.activa)" :key="r.id">
@@ -549,7 +566,13 @@
         <section class="stage sess-head">
           <div class="page">
             <div class="grow">
-              <p class="micro muted">Sesión en curso · <span x-text="fmtDate(d.fecha)"></span></p>
+              <p class="micro muted">
+                <span x-text="d.retro ? 'Carga atrasada' : 'Sesión en curso'"></span> ·
+                <span class="date-pick">
+                  <button @click="pickDate($refs.fechaSes)" title="Cambiar fecha" x-text="fmtDate(d.fecha)"></button>
+                  <input type="date" class="date-hidden" x-ref="fechaSes" :max="hoy()" x-model="d.fecha" @change="setFecha()">
+                </span>
+              </p>
               <h1 class="h1" x-text="d.rutina_nombre || 'Sesión libre'"></h1>
             </div>
             <div style="text-align:right">
@@ -600,9 +623,9 @@
                     <template x-for="(se, j) in it.series" :key="j">
                       <div class="set-row" :class="se.hecha && 'done'">
                         <span class="small muted num" style="text-align:center" x-text="j + 1"></span>
-                        <input class="input num" type="number" inputmode="numeric" x-model.number="se.reps" @change="persistDraft()">
+                        <input class="input num" type="number" inputmode="numeric" x-model.number="se.reps" @focus="$el._old = se.reps" @input="cascade(it, j, 'reps', $el)" @change="persistDraft()">
                         <span class="faint" style="text-align:center">×</span>
-                        <input class="input num" type="number" inputmode="decimal" step="0.5" x-model.number="se.peso_kg" @change="persistDraft()">
+                        <input class="input num" type="number" inputmode="decimal" step="0.5" x-model.number="se.peso_kg" @focus="$el._old = se.peso_kg" @input="cascade(it, j, 'peso_kg', $el)" @change="persistDraft()">
                         <button class="check" :class="se.hecha && 'on'" @click="toggleSerie(se, i)" :aria-label="'Serie ' + (j + 1) + ' hecha'"><svg viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7"/></svg></button>
                       </div>
                     </template>
@@ -630,7 +653,7 @@
             <aside id="fin-sesion" class="stage finish stack">
               <p class="micro muted">Final</p>
               <h2 class="display">Cerrar sesión.</h2>
-              <p class="muted" style="margin-bottom:8px"><span class="num" x-text="doneSeries()"></span> series hechas en <span class="num" x-text="elapsed() || '—'"></span>. Solo se guardan las marcadas.</p>
+              <p class="muted" style="margin-bottom:8px"><span class="num" x-text="doneSeries()"></span> series <span x-text="d.retro ? 'cargadas para el ' + fmtDate(d.fecha) : 'hechas en ' + (elapsed() || '—')"></span>. Solo se guardan las marcadas.</p>
               <div>
                 <label class="label">Rodilla durante la sesión</label>
                 <div class="knee">
@@ -981,7 +1004,7 @@ function app() {
     motivos: { ocupada: 'Ocupada', molestia: 'Molestia', otro: 'Otro' },
     modos: [['total', 'Total'], ['por_lado', 'Por lado'], ['por_brazo', 'Por brazo']],
     mode: lsGet('entreno.modo') || 'light',
-    now: Date.now(), restStart: null,
+    now: Date.now(), restStart: null, fechaNueva: today(),
     dialog: { open: false, titulo: '', texto: '', ok: 'Aceptar', cancelar: 'Cancelar' },
     navItems: [
       { id: 'home', label: 'Inicio', icon: ICONS.home, tab: true },
@@ -1064,6 +1087,7 @@ function app() {
       const h = '#/' + SLUG[v] + (v === 'rutinas' && sub ? '/' + sub : '');
       if (location.hash !== h) history.replaceState(null, '', h);
       this.view = v; this.editRutina = null;
+      if (v === 'entrenar') this.fechaNueva = today();
       if (v === 'rutinas' && sub) {
         const r = this.rutinas.find(x => x.id === sub);
         if (sub === 'nueva' || r) this.editRutina = this.rutinaForm(r || null);
@@ -1152,7 +1176,7 @@ function app() {
       if (m.desc) return m.desc;
       const act = this.rutinas.filter(r => r.activa).length;
       return {
-        entrenar: this.draft ? 'Sesión en curso · ' + this.elapsed() : act + ' rutinas listas',
+        entrenar: this.draft ? 'Sesión en curso · ' + this.progressLabel() : act + ' rutinas listas',
         history: this.history.length + ' sesiones registradas',
         rutinas: this.rutinas.length + ' plantillas',
         ejercicios: this.ejercicios.filter(e => e.activo).length + ' en el catálogo',
@@ -1174,7 +1198,10 @@ function app() {
       })) return;
       const base = r ? [...(r.rutina_ejercicios || [])].sort((a, b) => a.orden - b.orden) : [];
       this.draft = {
-        rutina_id: r?.id || null, rutina_nombre: r?.nombre || null, fecha: today(), inicio: Date.now(),
+        rutina_id: r?.id || null, rutina_nombre: r?.nombre || null, inicio: Date.now(),
+        // retro: carga de un día anterior. Se fija al empezar (no comparando con hoy),
+        // así una sesión que cruza la medianoche no pierde el cronómetro.
+        fecha: this.fechaNueva, retro: this.fechaNueva < today(),
         rodilla_durante: null, notas: '',
         items: base.map((re, k) => ({ ...this.newItem(re.ejercicio_id, re.series_default, re.reps_default), junto: juntoDesdeLetras(base)[k] })),
       };
@@ -1207,12 +1234,29 @@ function app() {
       se.hecha = !se.hecha;
       if (se.hecha) {
         const g = this.ss(this.draft.items, i);
-        if (!g || g.ultimo) this.restStart = Date.now();
-        else { this.restStart = null; this.notify('Seguí con ' + this.draft.items[i + 1].nombre); }
+        if (!g || g.ultimo) { if (!this.draft.retro) this.restStart = Date.now(); }
+        else { this.restStart = null; if (!this.draft.retro) this.notify('Seguí con ' + this.draft.items[i + 1].nombre); }
       }
       this.persistDraft();
     },
     isComplete(it) { return it.series.length > 0 && it.series.every(s => s.hecha); },
+    // Al editar reps o peso de una serie, el valor baja a las siguientes que "la venían
+    // siguiendo" (mismo valor que tenía antes, o vacías). Corta en la primera distinta
+    // y nunca toca series ya marcadas. Las anteriores no se modifican.
+    cascade(it, j, campo, el) {
+      const vacio = (x) => x === null || x === undefined || x === '';
+      const igual = (a, b) => (vacio(a) && vacio(b)) || Number(a) === Number(b);
+      const nuevo = el.value === '' ? null : Number(el.value);
+      const viejo = el._old;
+      for (let k = j + 1; k < it.series.length; k++) {
+        const s = it.series[k];
+        if (s.hecha) continue;
+        if (!igual(s[campo], viejo) && !vacio(s[campo])) break;
+        s[campo] = nuevo;
+      }
+      el._old = nuevo;
+      this.persistDraft();
+    },
     addSerie(it) {
       const last = it.series[it.series.length - 1];
       it.series.push({ reps: last?.reps ?? it.reps_default, peso_kg: last?.peso_kg ?? null, hecha: false });
@@ -1250,7 +1294,19 @@ function app() {
     },
     doneSeries() { return this.draft ? this.draft.items.reduce((n, it) => n + it.series.filter(s => s.hecha).length, 0) : 0; },
     totalSeries() { return this.draft ? this.draft.items.reduce((n, it) => n + it.series.length, 0) : 0; },
-    elapsed() { return this.draft?.inicio ? this.fmtDur(this.now - this.draft.inicio) : ''; },
+    elapsed() { return this.draft?.inicio && !this.draft.retro ? this.fmtDur(this.now - this.draft.inicio) : ''; },
+    progressLabel() { return this.draft?.retro ? this.fmtDate(this.draft.fecha) : this.elapsed(); },
+    liveLabel() { return this.draft?.retro ? 'Carga del ' + this.fmtDate(this.draft.fecha) : 'En curso · ' + this.elapsed(); },
+    hoy() { return today(); },
+    ayer() { return this.daysAgo(1); },
+    pickDate(input) { try { input.showPicker(); } catch { input.focus(); } },
+    // Cambio de fecha dentro de la sesión: nunca a futuro; si queda en el pasado, pasa a carga atrasada
+    setFecha() {
+      if (!this.draft.fecha || this.draft.fecha > today()) this.draft.fecha = today();
+      this.draft.retro = this.draft.fecha < today();
+      if (this.draft.retro) this.restStart = null;
+      this.persistDraft();
+    },
     persistDraft() { lsSet(LS_DRAFT, this.draft); },
     async discardSession() {
       const n = this.doneSeries();
