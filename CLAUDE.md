@@ -6,14 +6,22 @@ La idea es que el proyecto sea acumulativo: más módulos con el tiempo (progres
 
 ## Stack (restricciones duras)
 
-- **Front:** un solo `index.html` con Alpine.js 3 (+ plugin collapse) y supabase-js v2 por CDN. CSS escrito a mano con tokens propios: **sin Tailwind ni daisyUI**.
-- **Sin npm, sin build, sin bundler.** No proponer frameworks ni tooling que requiera compilar. Si el archivo crece, partir en módulos JS con `import` nativo del navegador.
+- **Front:** `index.html` (markup) + `css/estilos.css` + módulos JS nativos en `js/`. Alpine.js 3 (+ collapse) como módulo ESM por CDN, supabase-js v2 por CDN. CSS escrito a mano con tokens propios: **sin Tailwind ni daisyUI**.
+- **Sin npm, sin build, sin bundler.** No proponer frameworks ni tooling que requiera compilar. Los módulos usan `import` nativo del navegador.
+- **Probar local:** `node servidor.js` → http://localhost:5517. Con doble clic (`file://`) los módulos no cargan.
 - **Base de datos y auth:** Supabase (plan Free). Login con email/contraseña, registros cerrados.
 - **Hosting:** GitHub Pages (estático). Uso en celular ("Agregar a pantalla de inicio") y en computadora.
 
 ## Archivos
 
-- `index.html` — toda la app: CSS (tokens + componentes), markup por vistas según `view` (`config`, `login`, `home`, `entrenar`, `session`, `history`, `rutinas`, `ejercicios`, `ajustes`) y la función `app()` de Alpine al final.
+- `index.html` — markup por vistas según `view` (`config`, `login`, `home`, `entrenar`, `session`, `history`, `rutinas`, `ejercicios`, `ajustes`).
+- `css/estilos.css` — tokens (claro/oscuro) y componentes.
+- `js/app.js` — punto de entrada: arma `app()` combinando los módulos y arranca Alpine. Falla si dos módulos definen el mismo nombre.
+- `js/nucleo.js` — `estado()` inicial + arranque, rutas, carga de datos y utilidades de formato.
+- `js/inicio.js`, `js/sesion.js`, `js/historial.js`, `js/rutinas.js`, `js/ejercicios.js` — métodos de cada vista (`export default { … }`).
+- `js/superseries.js`, `js/biblioteca.js` — lógica de superseries y de la referencia de técnica.
+- `js/util.js` (localStorage, fechas, rutas), `js/arte.js` (íconos y SVG).
+- `servidor.js` — servidor local sin dependencias, solo para probar.
 - `schema.sql` — tablas, índices, grants, RLS y la función `ultima_vez`. Idempotente (`if not exists`, `drop policy if exists`).
 - `seed.sql` — catálogo de ejercicios y rutinas iniciales (Torso A/B, Pierna A/B, Brazos).
 - `README.md` — puesta en marcha y funcionamiento.
@@ -39,7 +47,7 @@ Técnica: `ejercicios.imagen` (id de la biblioteca libre free-exercise-db, fotos
 - **Gotcha de Alpine:** al salir de un `x-if`, sus expresiones siguen vivas un instante. Un bloque que lee un objeto que después se pone en `null` (como `draft` o `editRutina`) tiene que guardarse una referencia propia: `x-data="{ d: draft }"` y usar `d.` adentro.
 - Funciones de base de datos: `security invoker` para que respeten RLS.
 - Cambios de esquema: agregarlos a `schema.sql` de forma idempotente (re-ejecutable).
-- **Módulos nuevos:** están en el array `modules` de `app()`. Los pendientes tienen `pronto: true`; para implementar uno, sacarle el flag, sumar su vista y, si corresponde, su entrada en `navItems`.
+- **Módulos nuevos:** crear `js/<modulo>.js` con `export default { …métodos }` y sumarlo a `partes` en `js/app.js`; su estado inicial va en `estado()` de `nucleo.js`. En el inicio figuran en el array `modules`: los pendientes tienen `pronto: true`; para implementar uno, sacarle el flag, sumar su vista en `index.html` y, si corresponde, su entrada en `navItems`.
 
 ## Estética
 

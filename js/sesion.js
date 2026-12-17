@@ -1,0 +1,182 @@
+// Sesión en curso: borrador, series, descanso y guardado
+import { LS_DRAFT, lsSet, uid, today } from './util.js';
+import { letrasSuperserie, juntoDesdeLetras } from './superseries.js';
+
+export default {
+    // ---------- Sesión ----------
+    async startSession(r) {
+      if (this.draft && !await this.ask({
+        titulo: '¿Empezar otra sesión?',
+        texto: `Tenés ${this.draft.rutina_nombre || 'una sesión libre'} en curso con ${this.seriesTxt(this.doneSeries())}. Si empezás otra, esa se descarta.`,
+        ok: 'Descartar y empezar',
+      })) return;
+      const base = r ? [...(r.rutina_ejercicios || [])].sort((a, b) => a.orden - b.orden) : [];
+      this.draft = {
+        rutina_id: r?.id || null, rutina_nombre: r?.nombre || null, inicio: Date.now(),
+        // retro: carga de un día anterior. Se fija al empezar (no comparando con hoy),
+        // así una sesión que cruza la medianoche no pierde el cronómetro.
+        fecha: this.fechaNueva, retro: this.fechaNueva < today(),
+        rodilla_durante: null, notas: '',
+        items: base.map((re, k) => ({ ...this.newItem(re.ejercicio_id, re.series_default, re.reps_default), junto: juntoDesdeLetras(base)[k] })),
+      };
+      this.restStart = null;
+      this.persistDraft(); this.go('session');
+      this.draft.items.forEach(it => this.loadUltima(it));
+    },
+    newItem(ejercicio_id, nSeries = 3, reps = 10) {
+      return {
+        key: uid(), ejercicio_id, nombre: this.exName(ejercicio_id),
+        reemplaza_ejercicio_id: null, reemplaza_nombre: null, motivo_cambio: null,
+        modo_peso: 'total', notas: '', ultima: null, reps_default: reps, junto: false,
+        series: Array.from({ length: nSeries }, () => ({ reps, peso_kg: null, hecha: false })),
+      };
+    },
+    async loadUltima(it) {
+      const { data, error } = await this.sb.rpc('ultima_vez', { p_ejercicio: it.ejercicio_id });
+      if (error) return;
+      it.ultima = data || [];
+      if (it.ultima.length) {
+        it.modo_peso = it.ultima[0].modo_peso || 'total';
+        it.series.forEach((se, j) => {
+          if (se.peso_kg == null && !se.hecha) se.peso_kg = Number((it.ultima[j] || it.ultima[it.ultima.length - 1]).peso_kg);
+        });
+      }
+      this.persistDraft();
+    },
+    // En una superserie el descanso arranca recién al terminar la vuelta (último ejercicio del grupo)
+    toggleSerie(se, i) {
+      se.hecha = !se.hecha;
+      if (se.hecha) {
+        const g = this.ss(this.draft.items, i);
+        if (!g || g.ultimo) { if (!this.draft.retro) this.restStart = Date.now(); }
+        else { this.restStart = null; if (!this.draft.retro) this.notify('Seguí con ' + this.draft.items[i + 1].nombre); }
+      }
+      this.persistDraft();
+    },
+    isComplete(it) { return it.series.length > 0 && it.series.every(s => s.hecha); },
+    // Al editar reps o peso de una serie, el valor baja a las siguientes que "la venían
+    // siguiendo" (mismo valor que tenía antes, o vacías). Corta en la primera distinta
+    // y nunca toca series ya marcadas. Las anteriores no se modifican.
+    cascade(it, j, campo, el) {
+      const vacio = (x) => x === null || x === undefined || x === '';
+      const igual = (a, b) => (vacio(a) && vacio(b)) || Number(a) === Number(b);
+      const nuevo = el.value === '' ? null : Number(el.value);
+      const viejo = el._old;
+      for (let k = j + 1; k < it.series.length; k++) {
+        const s = it.series[k];
+        if (s.hecha) continue;
+        if (!igual(s[campo], viejo) && !vacio(s[campo])) break;
+        s[campo] = nuevo;
+      }
+      el._old = nuevo;
+      this.persistDraft();
+    },
+    addSerie(it) {
+      const last = it.series[it.series.length - 1];
+      it.series.push({ reps: last?.reps ?? it.reps_default, peso_kg: last?.peso_kg ?? null, hecha: false });
+      this.persistDraft();
+    },
+    moveItem(i, d) { this.moveIn(this.draft.items, i, d); this.persistDraft(); },
+    async removeItem(i) {
+      const it = this.draft.items[i], n = it.series.filter(s => s.hecha).length;
+      if (!await this.ask({ titulo: '¿Quitar ' + it.nombre + '?', texto: n ? `Se ${n === 1 ? 'pierde la serie' : `pierden las ${n} series`} que marcaste.` : '', ok: 'Quitar' })) return;
+      this.draft.items.splice(this.draft.items.indexOf(it), 1); this.persistDraft();
+    },
+    openSwap(i) { this.swap = { open: true, index: i, motivo: 'ocupada', q: '', aplicar: false }; },
+    async applyToRutina(prevId, newId) {
+      const { error } = await this.sb.from('rutina_ejercicios').update({ ejercicio_id: newId })
+        .eq('rutina_id', this.draft.rutina_id).eq('ejercicio_id', prevId);
+      if (error) return this.notify('No se pudo actualizar la rutina: ' + error.message, 'error');
+      this.notify('Rutina ' + this.draft.rutina_nombre + ' actualizada');
+      this.loadCatalog();
+    },
+    pickExercise(e) {
+      if (this.swap.index >= 0) {
+        const it = this.draft.items[this.swap.index];
+        if (this.swap.aplicar && this.draft.rutina_id && it.ejercicio_id !== e.id) this.applyToRutina(it.ejercicio_id, e.id);
+        if (!it.reemplaza_ejercicio_id) { it.reemplaza_ejercicio_id = it.ejercicio_id; it.reemplaza_nombre = it.nombre; }
+        if (it.reemplaza_ejercicio_id === e.id) { it.reemplaza_ejercicio_id = null; it.reemplaza_nombre = null; it.motivo_cambio = null; }
+        else it.motivo_cambio = this.swap.motivo;
+        it.ejercicio_id = e.id; it.nombre = e.nombre; it.ultima = null; it.modo_peso = 'total';
+        it.series.forEach(se => { if (!se.hecha) se.peso_kg = null; });
+        this.loadUltima(it);
+      } else {
+        this.soltarUltimo(this.draft.items);
+        this.draft.items.push(this.newItem(e.id, 3, 10));
+        this.loadUltima(this.draft.items[this.draft.items.length - 1]);
+      }
+      this.swap.open = false; this.persistDraft();
+    },
+    doneSeries() { return this.draft ? this.draft.items.reduce((n, it) => n + it.series.filter(s => s.hecha).length, 0) : 0; },
+    totalSeries() { return this.draft ? this.draft.items.reduce((n, it) => n + it.series.length, 0) : 0; },
+    elapsed() { return this.draft?.inicio && !this.draft.retro ? this.fmtDur(this.now - this.draft.inicio) : ''; },
+    progressLabel() { return this.draft?.retro ? this.fmtDate(this.draft.fecha) : this.elapsed(); },
+    liveLabel() { return this.draft?.retro ? 'Carga del ' + this.fmtDate(this.draft.fecha) : 'En curso · ' + this.elapsed(); },
+    hoy() { return today(); },
+    ayer() { return this.daysAgo(1); },
+    pickDate(input) { try { input.showPicker(); } catch { input.focus(); } },
+    // Cambio de fecha dentro de la sesión: nunca a futuro; si queda en el pasado, pasa a carga atrasada
+    setFecha() {
+      if (!this.draft.fecha || this.draft.fecha > today()) this.draft.fecha = today();
+      this.draft.retro = this.draft.fecha < today();
+      if (this.draft.retro) this.restStart = null;
+      this.persistDraft();
+    },
+    persistDraft() { if (this.draft) this.soltarUltimo(this.draft.items); lsSet(LS_DRAFT, this.draft); },
+    async discardSession() {
+      const n = this.doneSeries();
+      if (!await this.ask({
+        titulo: '¿Abandonar el entrenamiento?',
+        texto: n ? `Se ${n === 1 ? 'pierde la serie' : `pierden las ${n} series`} que marcaste${this.elapsed() ? ' en ' + this.elapsed() : ''}. No se puede deshacer.` : 'Todavía no marcaste ninguna serie.',
+        ok: 'Abandonar', cancelar: 'Seguir entrenando',
+      })) return;
+      this.closeDraft();
+    },
+    // Sale de la sesión y borra el borrador. La plantilla de la sesión usa su
+    // propia referencia (d), así que no lee el draft en null mientras se desarma.
+    closeDraft() {
+      lsSet(LS_DRAFT, null); this.restStart = null; this.go('home');
+      this.draft = null;
+    },
+    async finishSession() {
+      const letrasAll = letrasSuperserie(this.draft.items);
+      const items = this.draft.items.map((it, k) => ({ ...it, grupo: letrasAll[k], done: it.series.filter(s => s.hecha && s.reps > 0) })).filter(it => it.done.length);
+      // Si se saltó un ejercicio de la superserie, el grupo se recalcula con los que sí se hicieron
+      items.forEach((it, k) => { it.junto = !!(it.grupo && items[k + 1]?.grupo === it.grupo); });
+      const letras = letrasSuperserie(items);
+      if (!items.length) return this.notify('Marcá con ✓ al menos una serie', 'error');
+      this.busy = true;
+      try {
+        const { data: ses, error: e1 } = await this.sb.from('sesiones').insert({
+          fecha: this.draft.fecha, rutina_id: this.draft.rutina_id,
+          rodilla_durante: this.draft.rodilla_durante, notas: this.draft.notas || null,
+        }).select().single();
+        if (e1) throw e1;
+        const { data: ses_ej, error: e2 } = await this.sb.from('sesion_ejercicios').insert(items.map((it, i) => ({
+          sesion_id: ses.id, ejercicio_id: it.ejercicio_id, orden: i + 1,
+          reemplaza_ejercicio_id: it.reemplaza_ejercicio_id, motivo_cambio: it.motivo_cambio, notas: it.notas || null, superserie: letras[i],
+        }))).select('id, orden');
+        if (e2) throw e2;
+        const byOrden = Object.fromEntries(ses_ej.map(r => [r.orden, r.id]));
+        const rows = items.flatMap((it, i) => it.done.map((s, j) => ({
+          sesion_ejercicio_id: byOrden[i + 1], numero: j + 1, reps: s.reps,
+          peso_kg: s.peso_kg ?? 0, modo_peso: it.modo_peso,
+        })));
+        const { error: e3 } = await this.sb.from('series').insert(rows);
+        if (e3) throw e3;
+        this.notify('Sesión guardada 💪'); this.closeDraft();
+      } catch (e) {
+        this.notify('No se pudo guardar (la sesión sigue en el teléfono): ' + e.message, 'error');
+      } finally { this.busy = false; }
+    },
+    async deleteSession(s) {
+      if (!await this.ask({
+        titulo: '¿Eliminar esta sesión?',
+        texto: `${s.rutinas?.nombre || 'Sesión libre'} del ${this.fmtDate(s.fecha)}. Se borra del historial y no se puede recuperar.`,
+        ok: 'Eliminar',
+      })) return;
+      const { error } = await this.sb.from('sesiones').delete().eq('id', s.id);
+      if (error) return this.notify(error.message, 'error');
+      this.loadHistory();
+    },
+};
