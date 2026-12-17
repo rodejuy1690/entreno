@@ -11,8 +11,9 @@ import rutinas from './rutinas.js';
 import ejercicios from './ejercicios.js';
 import biblioteca from './biblioteca.js';
 import superseries from './superseries.js';
+import progreso from './progreso.js';
 
-const partes = [nucleo, inicio, sesion, historial, rutinas, ejercicios, biblioteca, superseries];
+const partes = [nucleo, inicio, sesion, historial, rutinas, ejercicios, biblioteca, superseries, progreso];
 
 // Une los objetos copiando descriptores (no evalúa nada al combinar)
 const combinar = (...objs) => objs.reduce((o, p) => Object.defineProperties(o, Object.getOwnPropertyDescriptors(p)), {});

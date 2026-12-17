@@ -14,12 +14,13 @@ La idea es que el proyecto sea acumulativo: más módulos con el tiempo (progres
 
 ## Archivos
 
-- `index.html` — markup por vistas según `view` (`config`, `login`, `home`, `entrenar`, `session`, `history`, `rutinas`, `ejercicios`, `ajustes`).
+- `index.html` — markup por vistas según `view` (`config`, `login`, `home`, `entrenar`, `session`, `history`, `progreso`, `rutinas`, `ejercicios`, `ajustes`).
 - `css/estilos.css` — tokens (claro/oscuro) y componentes.
 - `js/app.js` — punto de entrada: arma `app()` combinando los módulos y arranca Alpine. Falla si dos módulos definen el mismo nombre.
 - `js/nucleo.js` — `estado()` inicial + arranque, rutas, carga de datos y utilidades de formato.
 - `js/inicio.js`, `js/sesion.js`, `js/historial.js`, `js/rutinas.js`, `js/ejercicios.js` — métodos de cada vista (`export default { … }`).
 - `js/superseries.js`, `js/biblioteca.js` — lógica de superseries y de la referencia de técnica.
+- `js/progreso.js` — dashboard: trae todas las sesiones (de a 1000), calcula todo en el navegador y arma los gráficos como HTML (SVG solo para las líneas, que se estira; puntos y textos en HTML para que no se deformen). Los cálculos se memorizan fuera del estado reactivo. Fuerza estimada = Epley; por lado/por brazo cuentan ×2 en kg movidos. Récords: siempre históricos, "Nuevo" si se lograron en el período.
 - `js/util.js` (localStorage, fechas, rutas), `js/arte.js` (íconos y SVG).
 - `servidor.js` — servidor local sin dependencias, solo para probar.
 - `schema.sql` — tablas, índices, grants, RLS y la función `ultima_vez`. Idempotente (`if not exists`, `drop policy if exists`).

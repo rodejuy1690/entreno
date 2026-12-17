@@ -514,6 +514,122 @@
       </div>
     </template>
 
+    <!-- ---------------- Progreso ---------------- -->
+    <template x-if="view === 'progreso'">
+      <div class="page">
+        <section class="page-head"><p class="micro muted">Tus números</p><h1 class="h1">Progreso</h1></section>
+
+        <div class="prog-filtro">
+          <div class="seg">
+            <template x-for="[k, label] in progRangos()" :key="k">
+              <button :class="prog.rango === k && 'on'" @click="setRango(k)" x-text="label"></button>
+            </template>
+          </div>
+          <template x-if="prog.rango === 'rango'">
+            <div class="row" style="margin-top:8px; gap:8px">
+              <input class="input grow" type="date" :max="hoy()" x-model="prog.desde" aria-label="Desde">
+              <span class="faint">a</span>
+              <input class="input grow" type="date" :max="hoy()" x-model="prog.hasta" aria-label="Hasta">
+            </div>
+          </template>
+          <p class="small muted" style="margin-top:8px" x-text="progPeriodoTexto()"></p>
+        </div>
+
+        <template x-if="prog.estado === 'cargando'"><p class="muted" style="margin-top:24px">Cargando tus sesiones…</p></template>
+        <template x-if="prog.estado === 'error'"><p class="muted" style="margin-top:24px">No se pudieron cargar las sesiones. Revisá la conexión y volvé a entrar.</p></template>
+
+        <template x-if="prog.estado === 'ok'">
+          <div>
+            <div class="stats prog-stats">
+              <div class="stat"><p class="micro muted">Sesiones</p><p class="v num" x-text="progValor('sesiones')"></p><p class="delta" x-text="progDelta('sesiones')"></p></div>
+              <div class="stat"><p class="micro muted">Series</p><p class="v num" x-text="progValor('series')"></p><p class="delta" x-text="progDelta('series')"></p></div>
+              <div class="stat"><p class="micro muted">Kg movidos</p><p class="v num" x-text="progValor('vol')"></p><p class="delta" x-text="progDelta('vol')"></p></div>
+              <div class="stat"><p class="micro muted">Rodilla · promedio</p><p class="v num"><span x-text="progValor('rodilla')"></span><small>/ 10</small></p><p class="delta" x-text="progDelta('rodilla')"></p></div>
+            </div>
+
+            <template x-if="!progDatos().r.sesiones">
+              <div class="card" style="margin-top:16px"><p class="muted">No hay sesiones en este período. Probá con un rango más largo: los récords de abajo son de siempre.</p></div>
+            </template>
+
+            <div class="prog-grid">
+              <template x-if="progDatos().r.sesiones">
+                <div class="card full">
+                  <div class="prog-head">
+                    <div class="grow">
+                      <p class="micro muted">Progreso por ejercicio</p>
+                      <select class="input" style="margin-top:6px; max-width:360px" @change="prog.ejercicio = $event.target.value" aria-label="Ejercicio">
+                        <template x-for="e in progDatos().ejercicios" :key="e.id">
+                          <option :value="e.id" :selected="e.id === progEjercicio()" x-text="e.nombre + ' (' + e.n + ')'"></option>
+                        </template>
+                      </select>
+                    </div>
+                    <template x-if="progSerie()">
+                      <div class="prog-kpi">
+                        <p class="v num"><span x-text="(progSerie().ultimo.v).toLocaleString('es-AR')"></span><small x-text="progSerie().unidad"></small></p>
+                        <p class="small muted" x-text="progCambioTexto(progSerie())"></p>
+                      </div>
+                    </template>
+                  </div>
+                  <p class="small muted" style="margin-top:8px" x-text="progSerie()?.sinPeso ? 'Máximo de repeticiones por sesión (ejercicio sin peso).' : 'Fuerza estimada: lo que podrías levantar una vez, calculado con peso y repeticiones de tu mejor serie de cada sesión.'"></p>
+                  <div x-html="progGraficoEjercicio()"></div>
+                </div>
+              </template>
+
+              <template x-if="progDatos().r.sesiones">
+                <div class="card">
+                  <p class="micro muted">Series por músculo</p>
+                  <p class="small muted" style="margin:2px 0 8px">Promedio por semana en el período.</p>
+                  <template x-for="m in progDatos().musculos" :key="m.g">
+                    <div class="mus-row">
+                      <span class="mus-g" x-text="m.g"></span>
+                      <span class="mus-bar"><i :style="'width:' + (m.sem / progDatos().maxMus * 100) + '%'"></i></span>
+                      <span class="num small muted" style="text-align:right" x-text="progMusculoTexto(m)"></span>
+                    </div>
+                  </template>
+                </div>
+              </template>
+
+              <template x-if="progDatos().r.sesiones">
+                <div class="card">
+                  <p class="micro muted">Rodilla</p>
+                  <div class="prog-leyenda small muted">
+                    <span><i class="lg-dot"></i>Durante</span><span><i class="lg-ring"></i>Día siguiente</span><span><i class="lg-bar"></i>Series que cargan la rodilla</span>
+                  </div>
+                  <div x-html="progGraficoRodilla()"></div>
+                  <p class="small muted" x-show="progRodillaSinCarga()">Ningún ejercicio está marcado como "Carga la rodilla": marcalos en Ejercicios para ver las barras.</p>
+                </div>
+              </template>
+
+              <template x-if="progDatos().r.sesiones">
+                <div class="card">
+                  <p class="micro muted">Constancia</p>
+                  <p class="small muted" style="margin-top:2px" x-text="progConstanciaTexto()"></p>
+                  <div x-html="progCalendario()" x-effect="progCalendario(); $nextTick(() => { const c = $el.querySelector('.cal'); if (c) c.scrollLeft = c.scrollWidth; })"></div>
+                </div>
+              </template>
+
+              <div class="card" :class="progDatos().r.sesiones && 'full-mobile'">
+                <p class="micro muted">Récords</p>
+                <p class="small muted" style="margin:2px 0 4px">Tu mejor marca de siempre en cada ejercicio. "Nuevo" = lograda en este período.</p>
+                <template x-if="!progDatos().records.length"><p class="muted small" style="padding:12px 0">Todavía no hay series guardadas.</p></template>
+                <template x-for="rec in progDatos().records" :key="rec.id">
+                  <div class="list-row">
+                    <span class="grow">
+                      <span style="font-weight:500" x-text="rec.nombre"></span>
+                      <template x-if="rec.nuevo"><span class="ss-tag rec-nuevo">Nuevo</span></template>
+                      <span class="small muted" style="display:block" x-text="progRecordDetalle(rec)"></span>
+                    </span>
+                    <span class="num" style="font-weight:500" x-text="progRecordValor(rec)"></span>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </div>
+        </template>
+        <div style="height:48px"></div>
+      </div>
+    </template>
+
     <!-- ---------------- Ajustes ---------------- -->
     <template x-if="view === 'ajustes'">
       <div class="page">

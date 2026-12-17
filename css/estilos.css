@@ -285,6 +285,52 @@ select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://ww
   .finish .display { font-size: 40px; }
 }
 
+/* ---------- Progreso ---------- */
+.prog-filtro { max-width: 560px; }
+.prog-stats .stat .v small { font-size: 14px; font-weight: 400; color: var(--muted); margin-left: 4px; }
+.stat .delta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.prog-grid { display: grid; gap: 16px; margin-top: 16px; }
+@media (min-width: 1024px) {
+  .prog-stats { grid-template-columns: repeat(4, 1fr); }
+  .prog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .prog-grid .full { grid-column: 1 / -1; }
+}
+.prog-head { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; }
+.prog-kpi { text-align: right; }
+.prog-kpi .v { font-size: 32px; font-weight: 300; line-height: 1.2; }
+.prog-kpi .v small { font-size: 14px; color: var(--muted); margin-left: 4px; }
+.chart { position: relative; height: 210px; padding: 10px 6px 26px 38px; margin-top: 8px; }
+.chart .plot { position: relative; height: 100%; }
+.chart svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.chart polyline { fill: none; stroke: var(--text); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ch-grid { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+.ch-y { position: absolute; left: -38px; width: 30px; text-align: right; transform: translateY(-50%); font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.ch-x { position: absolute; top: 100%; margin-top: 6px; transform: translateX(-50%); font-size: 11px; color: var(--faint); white-space: nowrap; }
+.ch-dot, .ch-ring { position: absolute; width: 10px; height: 10px; border-radius: 50%; transform: translate(-50%, -50%); z-index: 1; }
+.ch-dot { background: var(--text); box-shadow: 0 0 0 2px var(--surface); }
+.ch-ring { background: var(--surface); border: 2px solid var(--muted); }
+.ch-dot.k-ok { background: var(--ok); } .ch-dot.k-warn { background: var(--warn); } .ch-dot.k-bad { background: var(--red); }
+.ch-ring.k-ok { border-color: var(--ok); } .ch-ring.k-warn { border-color: var(--warn); } .ch-ring.k-bad { border-color: var(--red); }
+.ch-bar { position: absolute; bottom: 0; transform: translateX(-50%); background: color-mix(in srgb, var(--text) 10%, transparent); border-radius: 3px 3px 0 0; }
+.prog-leyenda { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
+.prog-leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+.lg-dot, .lg-ring { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.lg-dot { background: var(--ok); } .lg-ring { border: 2px solid var(--ok); }
+.lg-bar { width: 10px; height: 12px; border-radius: 2px 2px 0 0; display: inline-block; background: color-mix(in srgb, var(--text) 12%, transparent); }
+.mus-row { display: grid; grid-template-columns: minmax(80px, 120px) 1fr 64px; align-items: center; gap: 10px; padding: 7px 0; }
+.mus-g { font-size: 14px; text-transform: capitalize; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mus-bar { height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--text) 7%, transparent); overflow: hidden; }
+.mus-bar i { display: block; height: 100%; border-radius: 5px; background: var(--text); }
+.cal-wrap { display: flex; gap: 6px; margin-top: 12px; }
+.cal-dias { display: grid; grid-template-rows: repeat(7, 14px); gap: 3px; font-size: 10px; color: var(--faint); line-height: 14px; }
+.cal-dias i { font-style: normal; }
+.cal { display: grid; grid-template-rows: repeat(7, 14px); grid-auto-flow: column; grid-auto-columns: 14px; gap: 3px; overflow-x: auto; padding-bottom: 4px; }
+.cal-d { border-radius: 3px; background: color-mix(in srgb, var(--text) 7%, transparent); }
+.cal-d.on { background: var(--text); }
+.cal-d.out { visibility: hidden; }
+.cal-d.hoy { outline: 1.5px solid var(--red); outline-offset: 1px; }
+.ss-tag.rec-nuevo { background: var(--red); color: #fff; margin-left: 6px; }
+
 /* Superseries: tarjetas pegadas, con barra lateral y etiqueta */
 .ss-tag { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .025em; text-transform: uppercase;
   padding: 1px 8px; border-radius: var(--r-sm); background: var(--text); color: var(--surface); margin-right: 6px; vertical-align: 1px; }

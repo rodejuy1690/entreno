@@ -18,6 +18,8 @@ export const estado = () => ({
     ficha: { open: false, id: null, nombre: '', imagen: null, video_url: '', edit: false, q: '', explorar: false, musculo: '', limite: 40 },
     MUSCULOS,
     refDb: { estado: null, items: [] },
+    // Progreso: filtro de tiempo y sesiones cargadas (version sube en cada recarga)
+    prog: { rango: 'mes', desde: '', hasta: '', ejercicio: null, estado: null, sesiones: [], version: 0 },
     motivos: { ocupada: 'Ocupada', molestia: 'Molestia', otro: 'Otro' },
     modos: [['total', 'Total'], ['por_lado', 'Por lado'], ['por_brazo', 'Por brazo']],
     mode: lsGet('entreno.modo') || 'light',
@@ -27,6 +29,7 @@ export const estado = () => ({
       { id: 'home', label: 'Inicio', icon: ICONS.home, tab: true },
       { id: 'entrenar', label: 'Entrenar', icon: ICONS.entrenar, tab: true },
       { id: 'history', label: 'Historial', icon: ICONS.history, tab: true },
+      { id: 'progreso', label: 'Progreso', icon: ICONS.progreso },
       { id: 'rutinas', label: 'Rutinas', icon: ICONS.rutinas, tab: true },
       { id: 'ejercicios', label: 'Ejercicios', icon: ICONS.ejercicios, tab: true },
       { id: 'ajustes', label: 'Ajustes', icon: ICONS.ajustes },
@@ -38,7 +41,7 @@ export const estado = () => ({
       { id: 'history', titulo: 'Historial', art: ART.history, icon: ICONS.history },
       { id: 'rutinas', titulo: 'Rutinas', art: ART.rutinas, icon: ICONS.rutinas },
       { id: 'ejercicios', titulo: 'Ejercicios', art: ART.ejercicios, icon: ICONS.ejercicios },
-      { id: 'progreso', titulo: 'Progreso', art: ART.progreso, icon: ICONS.progreso, pronto: true, desc: 'Gráficos por ejercicio' },
+      { id: 'progreso', titulo: 'Progreso', art: ART.progreso, icon: ICONS.progreso, desc: 'Fuerza, volumen, rodilla y récords' },
       { id: 'medidas', titulo: 'Medidas', art: ART.medidas, icon: ICONS.medidas, pronto: true, desc: 'Peso y cintura' },
       { id: 'alimentacion', titulo: 'Alimentación', art: ART.alimentacion, icon: ICONS.alimentacion, pronto: true, desc: 'Comidas del día' },
       { id: 'ajustes', titulo: 'Ajustes', art: ART.ajustes, icon: ICONS.ajustes },
@@ -113,6 +116,7 @@ export default {
       }
       this.scrollTop();
       if (load && (v === 'history' || v === 'home')) this.loadHistory();
+      if (v === 'progreso' && this.sb) this.loadProgreso();
     },
     // Diálogo de confirmación propio: devuelve una promesa con true/false
     ask(opts) {
