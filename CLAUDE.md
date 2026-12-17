@@ -29,7 +29,10 @@ Rodilla: `sesiones.rodilla_durante` y `rodilla_dia_siguiente` (0–10). Ejercici
 - Todo en **español**: nombres de tablas, columnas, variables de dominio y textos de UI (voseo rioplatense).
 - **Seguridad:** cada tabla tiene `user_id default auth.uid()` + RLS `solo_propios`. Toda tabla nueva DEBE seguir el mismo patrón (columna, grant a `authenticated`, policy). Nunca usar la clave `service_role` en el front.
 - `localStorage`: `entreno.cfg` (URL + clave pública de Supabase), `entreno.draft` (sesión en curso), `entreno.modo` (claro/oscuro).
-- La sesión en curso vive en `entreno.draft` y solo sube a Supabase al tocar "Terminar y guardar". Solo se guardan las series marcadas como hechas. Para cerrar la sesión usar `closeDraft()` (cambia de vista antes de poner `draft` en null).
+- La sesión en curso vive en `entreno.draft` y solo sube a Supabase al tocar "Terminar y guardar". Solo se guardan las series marcadas como hechas. Para cerrar la sesión usar `closeDraft()`.
+- **Navegación con hash:** cada vista tiene su dirección (`#/inicio`, `#/historial`, `#/rutinas/<id>`…), definida en `ROUTES`. Navegar siempre con `go(vista, sub?)`, nunca asignando `view` a mano (salvo `config` y `login`, que no tienen ruta). `applyRoute()` lee la URL; así funcionan el botón Atrás, recargar y los accesos directos.
+- **Confirmaciones:** nunca `confirm()` del navegador. Usar `await this.ask({ titulo, texto, ok, cancelar })`, que muestra el diálogo propio y devuelve true/false.
+- **Gotcha de Alpine:** al salir de un `x-if`, sus expresiones siguen vivas un instante. Un bloque que lee un objeto que después se pone en `null` (como `draft` o `editRutina`) tiene que guardarse una referencia propia: `x-data="{ d: draft }"` y usar `d.` adentro.
 - Funciones de base de datos: `security invoker` para que respeten RLS.
 - Cambios de esquema: agregarlos a `schema.sql` de forma idempotente (re-ejecutable).
 - **Módulos nuevos:** están en el array `modules` de `app()`. Los pendientes tienen `pronto: true`; para implementar uno, sacarle el flag, sumar su vista y, si corresponde, su entrada en `navItems`.

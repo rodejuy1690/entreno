@@ -323,6 +323,15 @@
     .pick { width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); text-align: left; }
     .pick:hover { color: var(--red); }
 
+    /* ---------- Diálogo de confirmación ---------- */
+    .dialog {
+      position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 71;
+      width: min(420px, calc(100% - 32px)); background: var(--surface); border: 1px solid var(--line);
+      border-radius: var(--r-card); padding: 24px;
+    }
+    .dialog .btn { padding: 0 12px; white-space: normal; line-height: 1.2; }
+    @media (min-width: 1024px) { .dialog { left: calc(50% + var(--side-w) / 2); } }
+
     /* ---------- Aviso ---------- */
     .toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 80; max-width: calc(100% - 32px);
       padding: 12px 20px; border-radius: 204px; background: var(--carbon); color: #fff; font-size: 14px; font-weight: 500; }
@@ -391,7 +400,7 @@
       </nav>
       <div style="margin-top:auto; padding:0 12px" class="stack">
         <template x-if="draft && view !== 'session'">
-          <button class="live-pill" style="width:100%; justify-content:center" @click="view = 'session'; scrollTop()"><i></i> En curso · <span class="num" x-text="elapsed()"></span></button>
+          <button class="live-pill" style="width:100%; justify-content:center" @click="go('session')"><i></i> En curso · <span class="num" x-text="elapsed()"></span></button>
         </template>
         <p class="small" style="color:var(--steel); overflow:hidden; text-overflow:ellipsis" x-text="user?.email"></p>
       </div>
@@ -403,7 +412,7 @@
         <button class="wordmark" @click="go('home')">ENTRENO</button>
         <span class="grow"></span>
         <template x-if="draft && view !== 'session'">
-          <button class="live-pill" @click="view = 'session'; scrollTop()"><i></i> En curso · <span class="num" x-text="elapsed()"></span></button>
+          <button class="live-pill" @click="go('session')"><i></i> En curso · <span class="num" x-text="elapsed()"></span></button>
         </template>
         <button class="icon-btn" @click="go('ajustes')" aria-label="Ajustes"><svg viewBox="0 0 24 24" x-html="ICONS.ajustes"></svg></button>
       </div>
@@ -420,7 +429,7 @@
               <p class="muted" style="margin-top:12px; max-width:420px" x-text="heroLine()"></p>
               <div class="hero-actions">
                 <template x-if="draft">
-                  <button class="btn btn-red" @click="view = 'session'; scrollTop()">Seguir con <span x-text="draft.rutina_nombre || 'la sesión'"></span> · <span class="num" x-text="elapsed()"></span></button>
+                  <button class="btn btn-red" @click="go('session')">Seguir con <span x-text="draft.rutina_nombre || 'la sesión'"></span> · <span class="num" x-text="elapsed()"></span></button>
                 </template>
                 <template x-if="!draft">
                   <button class="btn btn-red" @click="go('entrenar')">Empezar entrenamiento</button>
@@ -496,7 +505,7 @@
           <h1 class="h1">¿Qué entrenás hoy?</h1>
         </section>
         <template x-if="draft">
-          <button class="btn btn-red" style="margin-bottom:16px" @click="view = 'session'; scrollTop()">Seguir con la sesión en curso · <span class="num" x-text="elapsed()"></span></button>
+          <button class="btn btn-red" style="margin-bottom:16px" @click="go('session')">Seguir con la sesión en curso · <span class="num" x-text="elapsed()"></span></button>
         </template>
         <div class="route-grid">
           <template x-for="r in rutinas.filter(r => r.activa)" :key="r.id">
@@ -525,12 +534,12 @@
 
     <!-- ---------------- Sesión en curso ---------------- -->
     <template x-if="view === 'session' && draft">
-      <div>
+      <div x-data="{ d: draft }">
         <section class="stage sess-head">
           <div class="page">
             <div class="grow">
-              <p class="micro muted">Sesión en curso · <span x-text="fmtDate(draft.fecha)"></span></p>
-              <h1 class="h1" x-text="draft.rutina_nombre || 'Sesión libre'"></h1>
+              <p class="micro muted">Sesión en curso · <span x-text="fmtDate(d.fecha)"></span></p>
+              <h1 class="h1" x-text="d.rutina_nombre || 'Sesión libre'"></h1>
             </div>
             <div style="text-align:right">
               <div class="h2 num" x-text="elapsed()"></div>
@@ -543,7 +552,7 @@
         <div class="page">
           <div class="sess-grid">
             <div class="stack ex-list" style="margin-top:16px">
-              <template x-for="(it, i) in draft.items" :key="it.key">
+              <template x-for="(it, i) in d.items" :key="it.key">
                 <article class="card ex-card" :class="isComplete(it) && 'complete'">
                   <div class="row" style="align-items:flex-start">
                     <div class="grow">
@@ -609,13 +618,13 @@
               <div>
                 <label class="label">Rodilla durante la sesión</label>
                 <div class="knee">
-                  <template x-for="n in 11" :key="n"><button :class="draft.rodilla_durante === n - 1 && kneeColor(n - 1)" @click="draft.rodilla_durante = n - 1; persistDraft()" x-text="n - 1"></button></template>
+                  <template x-for="n in 11" :key="n"><button :class="d.rodilla_durante === n - 1 && kneeColor(n - 1)" @click="d.rodilla_durante = n - 1; persistDraft()" x-text="n - 1"></button></template>
                 </div>
                 <div class="knee-legend micro muted"><span>Nada</span><span>Mucha</span></div>
               </div>
-              <textarea class="input" placeholder="Notas de la sesión" x-model="draft.notas" @change="persistDraft()"></textarea>
+              <textarea class="input" placeholder="Notas de la sesión" x-model="d.notas" @change="persistDraft()"></textarea>
               <button class="btn btn-red btn-block" style="margin-top:12px" :disabled="busy" @click="finishSession()"><span x-show="busy" class="spin"></span> Terminar y guardar</button>
-              <button class="btn btn-quiet btn-sm btn-block" style="color:var(--fog)" @click="discardSession()">Descartar sesión</button>
+              <button class="btn btn-quiet btn-sm btn-block" style="color:var(--fog)" @click="discardSession()">Abandonar entrenamiento</button>
             </aside>
           </div>
         </div>
@@ -699,31 +708,31 @@
         </template>
 
         <template x-if="editRutina">
-          <div class="narrow">
+          <div class="narrow" x-data="{ ed: editRutina }">
             <section class="page-head">
-              <button class="small muted" @click="editRutina = null">← Rutinas</button>
-              <h1 class="h1" x-text="editRutina.id ? 'Editar rutina' : 'Nueva rutina'"></h1>
+              <button class="small muted" @click="go('rutinas')">← Rutinas</button>
+              <h1 class="h1" x-text="ed.id ? 'Editar rutina' : 'Nueva rutina'"></h1>
             </section>
             <div class="card stack">
-              <div><label class="label">Nombre</label><input class="input" x-model="editRutina.nombre" placeholder="Ej. Torso A"></div>
+              <div><label class="label">Nombre</label><input class="input" x-model="ed.nombre" placeholder="Ej. Torso A"></div>
               <div>
                 <label class="label">Tipo</label>
                 <div class="seg">
                   <template x-for="t in ['torso','pierna','brazos','otro']" :key="t">
-                    <button :class="editRutina.tipo === t && 'on'" @click="editRutina.tipo = t" x-text="t[0].toUpperCase() + t.slice(1)"></button>
+                    <button :class="ed.tipo === t && 'on'" @click="ed.tipo = t" x-text="t[0].toUpperCase() + t.slice(1)"></button>
                   </template>
                 </div>
               </div>
               <div class="row" style="padding-top:4px">
                 <span class="grow">Visible para entrenar</span>
-                <button class="switch" :class="editRutina.activa && 'on'" @click="editRutina.activa = !editRutina.activa" aria-label="Visible para entrenar"></button>
+                <button class="switch" :class="ed.activa && 'on'" @click="ed.activa = !ed.activa" aria-label="Visible para entrenar"></button>
               </div>
             </div>
 
             <p class="micro muted" style="margin:24px 0 8px">Ejercicios · series × reps</p>
             <div class="card" style="padding:4px 20px">
-              <template x-if="!editRutina.items.length"><p class="muted small" style="padding:16px 0">Todavía no tiene ejercicios.</p></template>
-              <template x-for="(re, i) in editRutina.items" :key="re.key">
+              <template x-if="!ed.items.length"><p class="muted small" style="padding:16px 0">Todavía no tiene ejercicios.</p></template>
+              <template x-for="(re, i) in ed.items" :key="re.key">
                 <div class="list-row" style="flex-wrap:wrap">
                   <span class="faint num small" style="width:20px" x-text="i + 1"></span>
                   <span class="grow" style="font-weight:500" x-text="exName(re.ejercicio_id)"></span>
@@ -733,9 +742,9 @@
                     <input class="input num" style="width:52px;height:40px;text-align:center;padding:0" type="number" x-model.number="re.reps_default">
                   </div>
                   <div class="row" style="gap:0">
-                    <button class="icon-btn" @click="moveIn(editRutina.items, i, -1)" aria-label="Subir"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
-                    <button class="icon-btn" @click="moveIn(editRutina.items, i, 1)" aria-label="Bajar"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
-                    <button class="icon-btn" @click="editRutina.items.splice(i, 1)" aria-label="Quitar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                    <button class="icon-btn" @click="moveIn(ed.items, i, -1)" aria-label="Subir"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
+                    <button class="icon-btn" @click="moveIn(ed.items, i, 1)" aria-label="Bajar"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+                    <button class="icon-btn" @click="ed.items.splice(i, 1)" aria-label="Quitar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
                   </div>
                 </div>
               </template>
@@ -745,7 +754,7 @@
               <template x-for="e in activeExercises()" :key="e.id"><option :value="e.id" x-text="e.nombre"></option></template>
             </select>
             <div class="row" style="margin:24px 0 48px">
-              <button class="btn btn-ghost grow" @click="editRutina = null">Cancelar</button>
+              <button class="btn btn-ghost grow" @click="go('rutinas')">Cancelar</button>
               <button class="btn btn-red grow" :disabled="busy" @click="saveRutina()">Guardar rutina</button>
             </div>
           </div>
@@ -842,7 +851,7 @@
       </template>
       <template x-if="swap.index >= 0 && draft?.rutina_id">
         <div class="row" style="margin-top:12px">
-          <span class="grow small">Aplicar también a <b x-text="draft.rutina_nombre"></b> para las próximas veces</span>
+          <span class="grow small">Aplicar también a <b x-text="draft?.rutina_nombre"></b> para las próximas veces</span>
           <button class="switch" :class="swap.aplicar && 'on'" @click="swap.aplicar = !swap.aplicar" aria-label="Aplicar a la rutina"></button>
         </div>
       </template>
@@ -851,6 +860,18 @@
         <template x-for="e in activeExercises().filter(e => e.nombre.toLowerCase().includes(swap.q.toLowerCase()))" :key="e.id">
           <button class="pick" @click="pickExercise(e)"><span x-text="e.nombre"></span><span class="small faint" x-text="e.grupo_muscular"></span></button>
         </template>
+      </div>
+    </div>
+
+    <!-- Diálogo de confirmación (reemplaza a confirm() del navegador) -->
+    <div class="sheet-bg" style="z-index:70" x-show="dialog.open" x-transition.opacity x-cloak @click="answer(false)"></div>
+    <div class="dialog" role="alertdialog" aria-modal="true" x-show="dialog.open" x-transition.opacity x-cloak
+         @keydown.escape.window="dialog.open && answer(false)">
+      <h3 class="h2" x-text="dialog.titulo"></h3>
+      <p class="muted" style="margin-top:8px" x-show="dialog.texto" x-text="dialog.texto"></p>
+      <div class="row" style="margin-top:24px">
+        <button class="btn btn-ghost grow" @click="answer(false)" x-text="dialog.cancelar"></button>
+        <button class="btn btn-red grow" @click="answer(true)" x-text="dialog.ok"></button>
       </div>
     </div>
   </div>
@@ -864,6 +885,10 @@ const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localSt
 const uid = () => Math.random().toString(36).slice(2, 10);
 const isoLocal = (d) => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
 const today = () => isoLocal(new Date());
+// Rutas: cada vista tiene su dirección (#/historial…), así funcionan
+// el botón Atrás, recargar la página y los accesos directos.
+const ROUTES = { inicio: 'home', entrenar: 'entrenar', sesion: 'session', historial: 'history', rutinas: 'rutinas', ejercicios: 'ejercicios', ajustes: 'ajustes' };
+const SLUG = Object.fromEntries(Object.entries(ROUTES).map(([k, v]) => [v, k]));
 const mondayOf = (d) => { const x = new Date(d); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return isoLocal(x); };
 
 // Íconos de navegación (24×24, trazo 1.5)
@@ -923,6 +948,7 @@ function app() {
     modos: [['total', 'Total'], ['por_lado', 'Por lado'], ['por_brazo', 'Por brazo']],
     mode: lsGet('entreno.modo') || 'light',
     now: Date.now(), restStart: null,
+    dialog: { open: false, titulo: '', texto: '', ok: 'Aceptar', cancelar: 'Cancelar' },
     navItems: [
       { id: 'home', label: 'Inicio', icon: ICONS.home, tab: true },
       { id: 'entrenar', label: 'Entrenar', icon: ICONS.entrenar, tab: true },
@@ -948,7 +974,10 @@ function app() {
     // ---------- Arranque ----------
     async init() {
       document.documentElement.dataset.mode = this.mode;
-      if (!this._tick) this._tick = setInterval(() => { this.now = Date.now(); }, 1000);
+      if (!this._tick) {
+        this._tick = setInterval(() => { this.now = Date.now(); }, 1000);
+        window.addEventListener('hashchange', () => this.applyRoute());
+      }
       this.cfg.url = (this.cfg.url || '').trim().replace(/\/+(rest|auth)\/v1\/?.*$/, '').replace(/\/+$/, '');
       this.cfg.key = (this.cfg.key || '').trim();
       lsSet(LS_CFG, this.cfg);
@@ -977,11 +1006,45 @@ function app() {
       await this.afterLogin();
     },
     async afterLogin() {
-      this.view = this.draft ? 'session' : 'home';
+      if (!location.hash.startsWith('#/')) history.replaceState(null, '', '#/' + (this.draft ? 'sesion' : 'inicio'));
+      this.applyRoute(false);
       await Promise.all([this.loadCatalog(), this.loadHistory()]);
+      // Si se entró directo a #/rutinas/<id>, recién ahora están las rutinas para abrirla
+      if (/^#\/rutinas\/./.test(location.hash) && !this.editRutina) this.applyRoute(false);
     },
     async logout() { await this.sb.auth.signOut(); this.user = null; this.view = 'login'; },
-    go(v) { this.view = v; this.editRutina = null; this.scrollTop(); if (v === 'history' || v === 'home') this.loadHistory(); },
+    // Navegar: agrega una entrada al historial del navegador y muestra la vista
+    go(v, sub) {
+      const h = '#/' + SLUG[v] + (sub ? '/' + sub : '');
+      if (location.hash !== h) history.pushState(null, '', h);
+      this.applyRoute();
+    },
+    // Lee la dirección actual y muestra la vista que corresponde
+    applyRoute(load = true) {
+      if (!this.user) return;
+      this.swap.open = false;
+      if (this.dialog.open) this.answer(false);
+      const [slug, sub] = location.hash.replace(/^#\/?/, '').split('/');
+      let v = ROUTES[slug] || 'home';
+      if (v === 'session' && !this.draft) v = 'home';
+      const h = '#/' + SLUG[v] + (v === 'rutinas' && sub ? '/' + sub : '');
+      if (location.hash !== h) history.replaceState(null, '', h);
+      this.view = v; this.editRutina = null;
+      if (v === 'rutinas' && sub) {
+        const r = this.rutinas.find(x => x.id === sub);
+        if (sub === 'nueva' || r) this.editRutina = this.rutinaForm(r || null);
+      }
+      this.scrollTop();
+      if (load && (v === 'history' || v === 'home')) this.loadHistory();
+    },
+    // Diálogo de confirmación propio: devuelve una promesa con true/false
+    ask(opts) {
+      return new Promise(resolve => {
+        this._resolve = resolve;
+        this.dialog = { open: true, titulo: '', texto: '', ok: 'Aceptar', cancelar: 'Cancelar', ...opts };
+      });
+    },
+    answer(v) { this.dialog.open = false; const r = this._resolve; this._resolve = null; if (r) r(v); },
     scrollTop() { window.scrollTo({ top: 0 }); },
 
     // ---------- Datos ----------
@@ -1068,7 +1131,11 @@ function app() {
 
     // ---------- Sesión ----------
     async startSession(r) {
-      if (this.draft && !confirm('Ya hay una sesión en curso. ¿Descartarla y empezar otra?')) return;
+      if (this.draft && !await this.ask({
+        titulo: '¿Empezar otra sesión?',
+        texto: `Tenés ${this.draft.rutina_nombre || 'una sesión libre'} en curso con ${this.doneSeries()} series hechas. Si empezás otra, esa se descarta.`,
+        ok: 'Descartar y empezar',
+      })) return;
       const base = r ? [...(r.rutina_ejercicios || [])].sort((a, b) => a.orden - b.orden) : [];
       this.draft = {
         rutina_id: r?.id || null, rutina_nombre: r?.nombre || null, fecha: today(), inicio: Date.now(),
@@ -1076,7 +1143,7 @@ function app() {
         items: base.map(re => this.newItem(re.ejercicio_id, re.series_default, re.reps_default)),
       };
       this.restStart = null;
-      this.persistDraft(); this.view = 'session'; this.scrollTop();
+      this.persistDraft(); this.go('session');
       this.draft.items.forEach(it => this.loadUltima(it));
     },
     newItem(ejercicio_id, nSeries = 3, reps = 10) {
@@ -1107,7 +1174,11 @@ function app() {
       this.persistDraft();
     },
     moveItem(i, d) { this.moveIn(this.draft.items, i, d); this.persistDraft(); },
-    removeItem(i) { if (confirm('¿Quitar ' + this.draft.items[i].nombre + '?')) { this.draft.items.splice(i, 1); this.persistDraft(); } },
+    async removeItem(i) {
+      const it = this.draft.items[i], n = it.series.filter(s => s.hecha).length;
+      if (!await this.ask({ titulo: '¿Quitar ' + it.nombre + '?', texto: n ? `Se pierden las ${n} series que marcaste.` : '', ok: 'Quitar' })) return;
+      this.draft.items.splice(this.draft.items.indexOf(it), 1); this.persistDraft();
+    },
     openSwap(i) { this.swap = { open: true, index: i, motivo: 'ocupada', q: '', aplicar: false }; },
     async applyToRutina(prevId, newId) {
       const { error } = await this.sb.from('rutina_ejercicios').update({ ejercicio_id: newId })
@@ -1136,8 +1207,13 @@ function app() {
     totalSeries() { return this.draft ? this.draft.items.reduce((n, it) => n + it.series.length, 0) : 0; },
     elapsed() { return this.draft?.inicio ? this.fmtDur(this.now - this.draft.inicio) : ''; },
     persistDraft() { lsSet(LS_DRAFT, this.draft); },
-    discardSession() {
-      if (!confirm('¿Descartar la sesión? Se pierde lo cargado.')) return;
+    async discardSession() {
+      const n = this.doneSeries();
+      if (!await this.ask({
+        titulo: '¿Abandonar el entrenamiento?',
+        texto: n ? `Se pierden las ${n} series que marcaste en ${this.elapsed()}. No se puede deshacer.` : 'Todavía no marcaste ninguna serie.',
+        ok: 'Abandonar', cancelar: 'Seguir entrenando',
+      })) return;
       this.closeDraft();
     },
     // Primero se sale de la vista de sesión y después se borra el borrador,
@@ -1174,7 +1250,11 @@ function app() {
       } finally { this.busy = false; }
     },
     async deleteSession(s) {
-      if (!confirm('¿Eliminar esta sesión del ' + this.fmtDate(s.fecha) + '?')) return;
+      if (!await this.ask({
+        titulo: '¿Eliminar esta sesión?',
+        texto: `${s.rutinas?.nombre || 'Sesión libre'} del ${this.fmtDate(s.fecha)}. Se borra del historial y no se puede recuperar.`,
+        ok: 'Eliminar',
+      })) return;
       const { error } = await this.sb.from('sesiones').delete().eq('id', s.id);
       if (error) return this.notify(error.message, 'error');
       this.loadHistory();
@@ -1198,13 +1278,13 @@ function app() {
     weekdayShort(f) { return new Date(f + 'T12:00').toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', ''); },
 
     // ---------- Rutinas ----------
-    openRutina(r) {
-      this.editRutina = r
+    openRutina(r) { this.go('rutinas', r ? r.id : 'nueva'); },
+    rutinaForm(r) {
+      return r
         ? { id: r.id, nombre: r.nombre, tipo: r.tipo || 'otro', activa: r.activa,
             items: [...(r.rutina_ejercicios || [])].sort((a, b) => a.orden - b.orden)
               .map(re => ({ key: uid(), ejercicio_id: re.ejercicio_id, series_default: re.series_default, reps_default: re.reps_default })) }
         : { id: null, nombre: '', tipo: 'torso', activa: true, items: [] };
-      this.scrollTop();
     },
     addToRutina(id) { if (id) this.editRutina.items.push({ key: uid(), ejercicio_id: id, series_default: 4, reps_default: 10 }); },
     async saveRutina() {
@@ -1228,7 +1308,7 @@ function app() {
           })));
           if (ei) throw ei;
         }
-        this.editRutina = null; await this.loadCatalog(); this.notify('Rutina guardada');
+        await this.loadCatalog(); this.notify('Rutina guardada'); this.go('rutinas');
       } catch (e) { this.notify('Error: ' + e.message, 'error'); }
       finally { this.busy = false; }
     },
