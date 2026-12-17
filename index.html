@@ -289,11 +289,15 @@
       .finish { margin: 0; padding: 28px; border-radius: var(--r-card); position: sticky; top: 120px; }
       .finish .display { font-size: 40px; }
     }
-    @media (min-width: 1400px) {
-      .ex-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
-      .ex-list > * + * { margin-top: 0 !important; }
-      .ex-list .add-ex { grid-column: 1 / -1; }
-    }
+
+    /* Superseries: tarjetas pegadas, con barra lateral y etiqueta */
+    .ss-tag { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .025em; text-transform: uppercase;
+      padding: 1px 8px; border-radius: var(--r-sm); background: var(--text); color: var(--surface); margin-right: 6px; vertical-align: 1px; }
+    .ss-card { box-shadow: inset 3px 0 0 var(--text); }
+    .ss-card.ss-cont { margin-top: 4px !important; border-top-left-radius: 8px; border-top-right-radius: 8px; }
+    .ss-card.ss-open { border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
+    .ss-row { box-shadow: inset 3px 0 0 var(--text); padding-left: 10px; margin-left: -12px; }
+    .icon-btn.on { color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); }
 
     /* ---------- Historial ---------- */
     .hist { width: 100%; display: flex; align-items: center; gap: 16px; text-align: left; padding: 16px 0; }
@@ -329,11 +333,18 @@
       width: min(420px, calc(100% - 32px)); background: var(--surface); border: 1px solid var(--line);
       border-radius: var(--r-card); padding: 24px;
     }
+    /* Clic afuera: el diálogo no se cierra, solo hace un leve sacudón para avisar */
+    .dialog.nudge { animation: nudge .35s ease; }
+    @keyframes nudge {
+      0%, 100% { transform: translate(-50%, -50%); }
+      25% { transform: translate(calc(-50% - 6px), -50%); }
+      75% { transform: translate(calc(-50% + 6px), -50%); }
+    }
     .dialog .btn { padding: 0 12px; white-space: normal; line-height: 1.2; }
     @media (min-width: 1024px) { .dialog { left: calc(50% + var(--side-w) / 2); } }
 
     /* ---------- Aviso ---------- */
-    .toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 80; max-width: calc(100% - 32px);
+    .toast { position: fixed; top: calc(var(--nav-h) + 12px); left: 50%; transform: translateX(-50%); z-index: 80; max-width: calc(100% - 32px);
       padding: 12px 20px; border-radius: 204px; background: var(--carbon); color: #fff; font-size: 14px; font-weight: 500; }
     .toast.error { background: var(--red); }
 
@@ -429,7 +440,7 @@
               <p class="muted" style="margin-top:12px; max-width:420px" x-text="heroLine()"></p>
               <div class="hero-actions">
                 <template x-if="draft">
-                  <button class="btn btn-red" @click="go('session')">Seguir con <span x-text="draft.rutina_nombre || 'la sesión'"></span> · <span class="num" x-text="elapsed()"></span></button>
+                  <button class="btn btn-red" @click="go('session')">Seguir con <span x-text="draft?.rutina_nombre || 'la sesión'"></span> · <span class="num" x-text="elapsed()"></span></button>
                 </template>
                 <template x-if="!draft">
                   <button class="btn btn-red" @click="go('entrenar')">Empezar entrenamiento</button>
@@ -553,10 +564,13 @@
           <div class="sess-grid">
             <div class="stack ex-list" style="margin-top:16px">
               <template x-for="(it, i) in d.items" :key="it.key">
-                <article class="card ex-card" :class="isComplete(it) && 'complete'">
+                <article class="card ex-card" :class="{ complete: isComplete(it), 'ss-card': ss(d.items, i), 'ss-cont': ss(d.items, i) && !ss(d.items, i).primero, 'ss-open': ss(d.items, i) && !ss(d.items, i).ultimo }">
                   <div class="row" style="align-items:flex-start">
                     <div class="grow">
-                      <div class="ex-index num" x-text="String(i + 1).padStart(2, '0') + (isComplete(it) ? ' · COMPLETO' : '')"></div>
+                      <div class="ex-index num">
+                        <template x-if="ss(d.items, i)"><span class="ss-tag" x-text="'Superserie ' + ss(d.items, i).letra + ' · ' + ss(d.items, i).pos + '/' + ss(d.items, i).total"></span></template>
+                        <span x-text="String(i + 1).padStart(2, '0') + (isComplete(it) ? ' · COMPLETO' : '')"></span>
+                      </div>
                       <h2 class="h2" x-text="it.nombre"></h2>
                       <template x-if="it.reemplaza_nombre">
                         <p class="small muted">En lugar de <span x-text="it.reemplaza_nombre"></span> · <span x-text="motivos[it.motivo_cambio]"></span></p>
@@ -569,11 +583,13 @@
                       </div>
                     </div>
                     <div class="row" style="gap:0; position:relative" x-data="{ menu: false }" @click.outside="menu = false">
+                      <button class="icon-btn" :class="it.junto && 'on'" x-show="i < d.items.length - 1" :title="it.junto ? 'Separar del siguiente' : 'Unir con el siguiente (superserie)'" @click="it.junto = !it.junto; persistDraft()"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></svg></button>
                       <button class="icon-btn" title="Cambiar ejercicio" @click="openSwap(i)"><svg viewBox="0 0 24 24"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>
                       <button class="icon-btn" title="Más" @click="menu = !menu"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
                       <div class="menu" x-show="menu" x-transition.opacity x-cloak>
                         <button @click="moveItem(i, -1); menu = false">Subir</button>
                         <button @click="moveItem(i, 1); menu = false">Bajar</button>
+                        <button x-show="i < d.items.length - 1" @click="it.junto = !it.junto; persistDraft(); menu = false" x-text="it.junto ? 'Separar del siguiente' : 'Superserie con el siguiente'"></button>
                         <button class="btn-danger" @click="menu = false; removeItem(i)">Quitar ejercicio</button>
                       </div>
                     </div>
@@ -587,7 +603,7 @@
                         <input class="input num" type="number" inputmode="numeric" x-model.number="se.reps" @change="persistDraft()">
                         <span class="faint" style="text-align:center">×</span>
                         <input class="input num" type="number" inputmode="decimal" step="0.5" x-model.number="se.peso_kg" @change="persistDraft()">
-                        <button class="check" :class="se.hecha && 'on'" @click="toggleSerie(se)" :aria-label="'Serie ' + (j + 1) + ' hecha'"><svg viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7"/></svg></button>
+                        <button class="check" :class="se.hecha && 'on'" @click="toggleSerie(se, i)" :aria-label="'Serie ' + (j + 1) + ' hecha'"><svg viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7"/></svg></button>
                       </div>
                     </template>
                   </div>
@@ -665,6 +681,7 @@
                       <template x-for="se in sortByOrden(s.sesion_ejercicios)" :key="se.id">
                         <div style="margin-bottom:10px">
                           <div class="small" style="font-weight:500">
+                            <template x-if="se.superserie"><span class="ss-tag" x-text="'SS ' + se.superserie"></span></template>
                             <span x-text="se.ejercicio?.nombre"></span>
                             <template x-if="se.motivo_cambio"><span class="muted" style="font-weight:400"> · cambio: <span x-text="motivos[se.motivo_cambio]"></span></span></template>
                           </div>
@@ -733,15 +750,19 @@
             <div class="card" style="padding:4px 20px">
               <template x-if="!ed.items.length"><p class="muted small" style="padding:16px 0">Todavía no tiene ejercicios.</p></template>
               <template x-for="(re, i) in ed.items" :key="re.key">
-                <div class="list-row" style="flex-wrap:wrap">
+                <div class="list-row" :class="ss(ed.items, i) && 'ss-row'" style="flex-wrap:wrap">
                   <span class="faint num small" style="width:20px" x-text="i + 1"></span>
-                  <span class="grow" style="font-weight:500" x-text="exName(re.ejercicio_id)"></span>
+                  <span class="grow" style="font-weight:500">
+                    <template x-if="ss(ed.items, i)"><span class="ss-tag" x-text="'SS ' + ss(ed.items, i).letra"></span></template>
+                    <span x-text="exName(re.ejercicio_id)"></span>
+                  </span>
                   <div class="row" style="gap:6px">
                     <input class="input num" style="width:52px;height:40px;text-align:center;padding:0" type="number" x-model.number="re.series_default">
                     <span class="faint">×</span>
                     <input class="input num" style="width:52px;height:40px;text-align:center;padding:0" type="number" x-model.number="re.reps_default">
                   </div>
                   <div class="row" style="gap:0">
+                    <button class="icon-btn" :class="re.junto && 'on'" :style="i === ed.items.length - 1 && 'visibility:hidden'" @click="re.junto = !re.junto" :title="re.junto ? 'Separar del siguiente' : 'Unir con el siguiente (superserie)'"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></svg></button>
                     <button class="icon-btn" @click="moveIn(ed.items, i, -1)" aria-label="Subir"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
                     <button class="icon-btn" @click="moveIn(ed.items, i, 1)" aria-label="Bajar"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
                     <button class="icon-btn" @click="ed.items.splice(i, 1)" aria-label="Quitar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -864,8 +885,8 @@
     </div>
 
     <!-- Diálogo de confirmación (reemplaza a confirm() del navegador) -->
-    <div class="sheet-bg" style="z-index:70" x-show="dialog.open" x-transition.opacity x-cloak @click="answer(false)"></div>
-    <div class="dialog" role="alertdialog" aria-modal="true" x-show="dialog.open" x-transition.opacity x-cloak
+    <div class="sheet-bg" style="z-index:70" x-show="dialog.open" x-transition.opacity x-cloak @click="nudge()"></div>
+    <div class="dialog" :class="dialog.nudge && 'nudge'" role="alertdialog" aria-modal="true" x-show="dialog.open" x-transition.opacity x-cloak
          @keydown.escape.window="dialog.open && answer(false)">
       <h3 class="h2" x-text="dialog.titulo"></h3>
       <p class="muted" style="margin-top:8px" x-show="dialog.texto" x-text="dialog.texto"></p>
@@ -889,6 +910,19 @@ const today = () => isoLocal(new Date());
 // el botón Atrás, recargar la página y los accesos directos.
 const ROUTES = { inicio: 'home', entrenar: 'entrenar', sesion: 'session', historial: 'history', rutinas: 'rutinas', ejercicios: 'ejercicios', ajustes: 'ajustes' };
 const SLUG = Object.fromEntries(Object.entries(ROUTES).map(([k, v]) => [v, k]));
+// Superseries: cada ítem lleva `junto` (va unido al siguiente). En la base se
+// guarda una letra por grupo (A, B…); las letras se derivan, nunca se editan a mano.
+const letrasSuperserie = (items) => {
+  const out = Array(items.length).fill(null); let code = 65;
+  for (let i = 0; i < items.length; ) {
+    let j = i;
+    while (j < items.length - 1 && items[j].junto) j++;
+    if (j > i) { for (let k = i; k <= j; k++) out[k] = String.fromCharCode(code); code++; }
+    i = j + 1;
+  }
+  return out;
+};
+const juntoDesdeLetras = (list) => list.map((x, i) => !!(x.superserie && list[i + 1]?.superserie === x.superserie));
 const mondayOf = (d) => { const x = new Date(d); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return isoLocal(x); };
 
 // Íconos de navegación (24×24, trazo 1.5)
@@ -1044,6 +1078,8 @@ function app() {
         this.dialog = { open: true, titulo: '', texto: '', ok: 'Aceptar', cancelar: 'Cancelar', ...opts };
       });
     },
+    // Clic fuera del diálogo: se ignora (hay que elegir un botón) y se avisa con un sacudón
+    nudge() { this.dialog.nudge = false; requestAnimationFrame(() => { this.dialog.nudge = true; setTimeout(() => { this.dialog.nudge = false; }, 350); }); },
     answer(v) { this.dialog.open = false; const r = this._resolve; this._resolve = null; if (r) r(v); },
     scrollTop() { window.scrollTo({ top: 0 }); },
 
@@ -1058,7 +1094,7 @@ function app() {
     },
     async loadHistory() {
       const { data, error } = await this.sb.from('sesiones')
-        .select('id, fecha, rutina_id, notas, rodilla_durante, rodilla_dia_siguiente, created_at, rutinas(nombre), sesion_ejercicios(id, orden, motivo_cambio, ejercicio:ejercicios!sesion_ejercicios_ejercicio_id_fkey(nombre), series(numero, reps, peso_kg, modo_peso))')
+        .select('id, fecha, rutina_id, notas, rodilla_durante, rodilla_dia_siguiente, created_at, rutinas(nombre), sesion_ejercicios(id, orden, superserie, motivo_cambio, ejercicio:ejercicios!sesion_ejercicios_ejercicio_id_fkey(nombre), series(numero, reps, peso_kg, modo_peso))')
         .order('fecha', { ascending: false }).order('created_at', { ascending: false }).limit(60);
       if (error) return this.notify('Error cargando historial: ' + error.message, 'error');
       this.history = data;
@@ -1133,14 +1169,14 @@ function app() {
     async startSession(r) {
       if (this.draft && !await this.ask({
         titulo: '¿Empezar otra sesión?',
-        texto: `Tenés ${this.draft.rutina_nombre || 'una sesión libre'} en curso con ${this.doneSeries()} series hechas. Si empezás otra, esa se descarta.`,
+        texto: `Tenés ${this.draft.rutina_nombre || 'una sesión libre'} en curso con ${this.seriesTxt(this.doneSeries())}. Si empezás otra, esa se descarta.`,
         ok: 'Descartar y empezar',
       })) return;
       const base = r ? [...(r.rutina_ejercicios || [])].sort((a, b) => a.orden - b.orden) : [];
       this.draft = {
         rutina_id: r?.id || null, rutina_nombre: r?.nombre || null, fecha: today(), inicio: Date.now(),
         rodilla_durante: null, notas: '',
-        items: base.map(re => this.newItem(re.ejercicio_id, re.series_default, re.reps_default)),
+        items: base.map((re, k) => ({ ...this.newItem(re.ejercicio_id, re.series_default, re.reps_default), junto: juntoDesdeLetras(base)[k] })),
       };
       this.restStart = null;
       this.persistDraft(); this.go('session');
@@ -1150,7 +1186,7 @@ function app() {
       return {
         key: uid(), ejercicio_id, nombre: this.exName(ejercicio_id),
         reemplaza_ejercicio_id: null, reemplaza_nombre: null, motivo_cambio: null,
-        modo_peso: 'total', notas: '', ultima: null, reps_default: reps,
+        modo_peso: 'total', notas: '', ultima: null, reps_default: reps, junto: false,
         series: Array.from({ length: nSeries }, () => ({ reps, peso_kg: null, hecha: false })),
       };
     },
@@ -1166,7 +1202,16 @@ function app() {
       }
       this.persistDraft();
     },
-    toggleSerie(se) { se.hecha = !se.hecha; if (se.hecha) this.restStart = Date.now(); this.persistDraft(); },
+    // En una superserie el descanso arranca recién al terminar la vuelta (último ejercicio del grupo)
+    toggleSerie(se, i) {
+      se.hecha = !se.hecha;
+      if (se.hecha) {
+        const g = this.ss(this.draft.items, i);
+        if (!g || g.ultimo) this.restStart = Date.now();
+        else { this.restStart = null; this.notify('Seguí con ' + this.draft.items[i + 1].nombre); }
+      }
+      this.persistDraft();
+    },
     isComplete(it) { return it.series.length > 0 && it.series.every(s => s.hecha); },
     addSerie(it) {
       const last = it.series[it.series.length - 1];
@@ -1176,7 +1221,7 @@ function app() {
     moveItem(i, d) { this.moveIn(this.draft.items, i, d); this.persistDraft(); },
     async removeItem(i) {
       const it = this.draft.items[i], n = it.series.filter(s => s.hecha).length;
-      if (!await this.ask({ titulo: '¿Quitar ' + it.nombre + '?', texto: n ? `Se pierden las ${n} series que marcaste.` : '', ok: 'Quitar' })) return;
+      if (!await this.ask({ titulo: '¿Quitar ' + it.nombre + '?', texto: n ? `Se ${n === 1 ? 'pierde la serie' : `pierden las ${n} series`} que marcaste.` : '', ok: 'Quitar' })) return;
       this.draft.items.splice(this.draft.items.indexOf(it), 1); this.persistDraft();
     },
     openSwap(i) { this.swap = { open: true, index: i, motivo: 'ocupada', q: '', aplicar: false }; },
@@ -1211,19 +1256,23 @@ function app() {
       const n = this.doneSeries();
       if (!await this.ask({
         titulo: '¿Abandonar el entrenamiento?',
-        texto: n ? `Se pierden las ${n} series que marcaste en ${this.elapsed()}. No se puede deshacer.` : 'Todavía no marcaste ninguna serie.',
+        texto: n ? `Se ${n === 1 ? 'pierde la serie' : `pierden las ${n} series`} que marcaste${this.elapsed() ? ' en ' + this.elapsed() : ''}. No se puede deshacer.` : 'Todavía no marcaste ninguna serie.',
         ok: 'Abandonar', cancelar: 'Seguir entrenando',
       })) return;
       this.closeDraft();
     },
-    // Primero se sale de la vista de sesión y después se borra el borrador,
-    // así la plantilla de la sesión nunca se evalúa con draft en null.
+    // Sale de la sesión y borra el borrador. La plantilla de la sesión usa su
+    // propia referencia (d), así que no lee el draft en null mientras se desarma.
     closeDraft() {
       lsSet(LS_DRAFT, null); this.restStart = null; this.go('home');
-      this.$nextTick(() => { this.draft = null; });
+      this.draft = null;
     },
     async finishSession() {
-      const items = this.draft.items.map(it => ({ ...it, done: it.series.filter(s => s.hecha && s.reps > 0) })).filter(it => it.done.length);
+      const letrasAll = letrasSuperserie(this.draft.items);
+      const items = this.draft.items.map((it, k) => ({ ...it, grupo: letrasAll[k], done: it.series.filter(s => s.hecha && s.reps > 0) })).filter(it => it.done.length);
+      // Si se saltó un ejercicio de la superserie, el grupo se recalcula con los que sí se hicieron
+      items.forEach((it, k) => { it.junto = !!(it.grupo && items[k + 1]?.grupo === it.grupo); });
+      const letras = letrasSuperserie(items);
       if (!items.length) return this.notify('Marcá con ✓ al menos una serie', 'error');
       this.busy = true;
       try {
@@ -1234,7 +1283,7 @@ function app() {
         if (e1) throw e1;
         const { data: ses_ej, error: e2 } = await this.sb.from('sesion_ejercicios').insert(items.map((it, i) => ({
           sesion_id: ses.id, ejercicio_id: it.ejercicio_id, orden: i + 1,
-          reemplaza_ejercicio_id: it.reemplaza_ejercicio_id, motivo_cambio: it.motivo_cambio, notas: it.notas || null,
+          reemplaza_ejercicio_id: it.reemplaza_ejercicio_id, motivo_cambio: it.motivo_cambio, notas: it.notas || null, superserie: letras[i],
         }))).select('id, orden');
         if (e2) throw e2;
         const byOrden = Object.fromEntries(ses_ej.map(r => [r.orden, r.id]));
@@ -1282,11 +1331,11 @@ function app() {
     rutinaForm(r) {
       return r
         ? { id: r.id, nombre: r.nombre, tipo: r.tipo || 'otro', activa: r.activa,
-            items: [...(r.rutina_ejercicios || [])].sort((a, b) => a.orden - b.orden)
-              .map(re => ({ key: uid(), ejercicio_id: re.ejercicio_id, series_default: re.series_default, reps_default: re.reps_default })) }
+            items: ((list) => list.map((re, k) => ({ key: uid(), ejercicio_id: re.ejercicio_id, series_default: re.series_default, reps_default: re.reps_default, junto: juntoDesdeLetras(list)[k] })))(
+              [...(r.rutina_ejercicios || [])].sort((a, b) => a.orden - b.orden)) }
         : { id: null, nombre: '', tipo: 'torso', activa: true, items: [] };
     },
-    addToRutina(id) { if (id) this.editRutina.items.push({ key: uid(), ejercicio_id: id, series_default: 4, reps_default: 10 }); },
+    addToRutina(id) { if (id) this.editRutina.items.push({ key: uid(), ejercicio_id: id, series_default: 4, reps_default: 10, junto: false }); },
     async saveRutina() {
       const r = this.editRutina;
       if (!r.nombre.trim()) return this.notify('Poné un nombre', 'error');
@@ -1301,10 +1350,11 @@ function app() {
         }
         const { error: ed } = await this.sb.from('rutina_ejercicios').delete().eq('rutina_id', id);
         if (ed) throw ed;
+        const letras = letrasSuperserie(r.items);
         if (r.items.length) {
           const { error: ei } = await this.sb.from('rutina_ejercicios').insert(r.items.map((it, i) => ({
             rutina_id: id, ejercicio_id: it.ejercicio_id, orden: i + 1,
-            series_default: Math.max(1, it.series_default || 4), reps_default: Math.max(1, it.reps_default || 10),
+            series_default: Math.max(1, it.series_default || 4), reps_default: Math.max(1, it.reps_default || 10), superserie: letras[i],
           })));
           if (ei) throw ei;
         }
@@ -1349,6 +1399,16 @@ function app() {
       const p = (n) => String(n).padStart(2, '0');
       return h ? `${h}:${p(m)}:${p(s)}` : `${m}:${p(s)}`;
     },
+    // Grupo de superserie del ítem i: { letra, pos, total, primero, ultimo } o null
+    ss(items, i) {
+      const l = letrasSuperserie(items);
+      if (!l[i]) return null;
+      let a = i, b = i;
+      while (a > 0 && l[a - 1] === l[i]) a--;
+      while (b < items.length - 1 && l[b + 1] === l[i]) b++;
+      return { letra: l[i], pos: i - a + 1, total: b - a + 1, primero: i === a, ultimo: i === b };
+    },
+    seriesTxt(n) { return n === 1 ? '1 serie hecha' : n + ' series hechas'; },
     kneeColor(n) { return n <= 2 ? 'k-ok' : n <= 4 ? 'k-warn' : 'k-bad'; },
     notify(msg, type = 'ok') { this.toast = { msg, type }; clearTimeout(this._t); this._t = setTimeout(() => this.toast.msg = '', 3500); },
   };

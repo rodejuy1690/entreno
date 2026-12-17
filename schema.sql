@@ -84,6 +84,14 @@ create table if not exists public.series (
 );
 
 -- ---------------------------------------------------------------------
+-- Superseries: ejercicios contiguos con la misma letra (A, B…) se hacen
+-- alternados, sin descanso entre ellos. null = ejercicio suelto.
+-- Se puede ejecutar sobre una base existente: no toca los datos.
+-- ---------------------------------------------------------------------
+alter table public.rutina_ejercicios add column if not exists superserie text check (superserie ~ '^[A-Z]$');
+alter table public.sesion_ejercicios add column if not exists superserie text check (superserie ~ '^[A-Z]$');
+
+-- ---------------------------------------------------------------------
 -- Índices
 -- ---------------------------------------------------------------------
 create index if not exists idx_rutina_ejercicios_rutina on public.rutina_ejercicios (rutina_id);
