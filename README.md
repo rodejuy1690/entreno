@@ -10,7 +10,7 @@ Front estático (`index.html` + `css/` + módulos JS nativos en `js/`; Alpine.js
 4. **Cerrar registros:** Authentication › Sign In / Providers › desactivar *Allow new users to sign up*.
 5. **Datos iniciales:** SQL Editor › pegar `seed.sql` › Run (crea el catálogo y las rutinas Torso A, Torso B, Pierna A, Pierna B y Brazos).
 6. **Probar local:** `node servidor.js` y abrir http://localhost:5517 (con doble clic en `index.html` los módulos no cargan). La primera vez pide la *Project URL* y la clave pública (Project Settings › API). Se guardan solo en ese navegador.
-7. **Publicar gratis:** subir la carpeta a un repo de GitHub y activar GitHub Pages (Settings › Pages › Deploy from branch), o arrastrarla a Netlify Drop. En el celular, "Agregar a pantalla de inicio".
+7. **Publicar gratis:** correr `node versionar.js` (evita que el navegador mezcle archivos viejos y nuevos) y subir la carpeta a un repo de GitHub y activar GitHub Pages (Settings › Pages › Deploy from branch), o arrastrarla a Netlify Drop. En el celular, "Agregar a pantalla de inicio".
 
 ## Seguridad
 

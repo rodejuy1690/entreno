@@ -9,6 +9,7 @@ La idea es que el proyecto sea acumulativo: más módulos con el tiempo (progres
 - **Front:** `index.html` (markup) + `css/estilos.css` + módulos JS nativos en `js/`. Alpine.js 3 (+ collapse) como módulo ESM por CDN, supabase-js v2 por CDN. CSS escrito a mano con tokens propios: **sin Tailwind ni daisyUI**.
 - **Sin npm, sin build, sin bundler.** No proponer frameworks ni tooling que requiera compilar. Los módulos usan `import` nativo del navegador.
 - **Probar local:** `node servidor.js` → http://localhost:5517. Con doble clic (`file://`) los módulos no cargan.
+- **Publicar:** repo público `rodejuy1690/entreno`, GitHub Pages desde `main`. **Antes de cada push que cambie CSS o JS: `node versionar.js`** y commitear el `index.html` resultante. Pages cachea 10 min; sin versión nueva el celular mezcla HTML nuevo con JS viejo. Un módulo nuevo en `js/` entra solo al import map la próxima vez que se corre. Los commits usan el email noreply de GitHub (config local del repo).
 - **Base de datos y auth:** Supabase (plan Free). Login con email/contraseña, registros cerrados.
 - **Hosting:** GitHub Pages (estático). Uso en celular ("Agregar a pantalla de inicio") y en computadora.
 
@@ -23,6 +24,7 @@ La idea es que el proyecto sea acumulativo: más módulos con el tiempo (progres
 - `js/progreso.js` — dashboard: trae todas las sesiones (de a 1000), calcula todo en el navegador y arma los gráficos como HTML (SVG solo para las líneas, que se estira; puntos y textos en HTML para que no se deformen). Los cálculos se memorizan fuera del estado reactivo. Fuerza estimada = Epley; por lado/por brazo cuentan ×2 en kg movidos. Récords: siempre históricos, "Nuevo" si se lograron en el período.
 - `js/util.js` (localStorage, fechas, rutas), `js/arte.js` (íconos y SVG).
 - `servidor.js` — servidor local sin dependencias, solo para probar.
+- `versionar.js` — pone `?v=<fecha>` en el CSS, en `js/app.js` y, vía import map, en todos los módulos de `js/` (bloque `<!-- versiones:inicio -->` de `index.html`, no editarlo a mano).
 - `schema.sql` — tablas, índices, grants, RLS y la función `ultima_vez`. Idempotente (`if not exists`, `drop policy if exists`).
 - `seed.sql` — catálogo de ejercicios y rutinas iniciales (Torso A/B, Pierna A/B, Brazos).
 - `README.md` — puesta en marcha y funcionamiento.
