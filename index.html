@@ -1,418 +1,858 @@
 <!doctype html>
-<html lang="es" data-theme="night">
+<html lang="es" data-mode="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f172a">
+  <meta name="theme-color" content="#181a1d">
   <title>Entreno</title>
-  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet">
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
+    /* =====================================================================
+       Tokens. Escenario oscuro (carbón) para lo que se hace; lienzo claro
+       para lo que se consulta. Un solo acento: rojo, solo para acciones.
+       ===================================================================== */
+    :root {
+      --red: #df1c2f; --red-dark: #c41626; --red-ring: rgba(223, 28, 47, .15);
+      --carbon: #181a1d; --white: #fff; --mist: #f7f7f7; --silver: #e4e6e7;
+      --slate: #65666a; --fog: #a8acb1; --steel: #888b93;
+      --ok: #2f8f5b; --warn: #d08a1e;
+
+      --bg: var(--mist); --surface: var(--white); --line: var(--silver);
+      --text: var(--carbon); --muted: var(--slate); --faint: var(--fog); --input-line: var(--steel);
+      --stage: var(--carbon); --stage-2: #24272b; --stage-line: #3a3d42; --stage-text: #fff; --stage-muted: var(--fog);
+      --art-bg: var(--carbon);
+
+      --r-card: 24px; --r-btn: 28px; --r-sm: 6px;
+      --nav-h: 56px; --side-w: 248px;
+      --font: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    [data-mode=dark] {
+      --bg: #111214; --surface: #181a1d; --line: #2a2d31;
+      --text: #f7f7f7; --muted: #a8acb1; --faint: #65666a; --input-line: #45484e;
+      --stage: #000; --stage-2: #1d1f22; --stage-line: #2f3237; --art-bg: #000;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      font-family: var(--font); font-size: 16px; line-height: 1.5; background: var(--bg); color: var(--text);
+      -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+      padding-bottom: calc(76px + env(safe-area-inset-bottom));
+    }
+    body.gated { padding-bottom: 0; background: var(--carbon); }
+    button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+    input, select, textarea { font: inherit; color: inherit; }
     [x-cloak] { display: none !important; }
-    body { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
-    @media (min-width: 1024px) { body { padding-bottom: 1.5rem; } }
-    input[type=number] { -moz-appearance: textfield; }
-    input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+    .wrap { max-width: 680px; margin: 0 auto; padding: 0 16px; }
+    .page { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+    .narrow { max-width: 760px; }
+
+    /* ---------- Tipografía ---------- */
+    .display { font-size: clamp(38px, 10vw, 48px); font-weight: 300; line-height: 1.07; letter-spacing: -0.008em; }
+    .h1 { font-size: 32px; font-weight: 300; line-height: 1.2; letter-spacing: -0.006em; }
+    .h2 { font-size: 20px; font-weight: 500; line-height: 1.3; }
+    .h3 { font-size: 26px; font-weight: 500; line-height: 1.33; letter-spacing: -0.004em; }
+    .micro { font-size: 12px; font-weight: 500; letter-spacing: 0.025em; text-transform: uppercase; line-height: 1.69; }
+    .small { font-size: 14px; }
+    .muted { color: var(--muted); }
+    .faint { color: var(--faint); }
+    .num { font-variant-numeric: tabular-nums; }
+
+    /* ---------- Botones ---------- */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 48px; padding: 0 24px; border-radius: var(--r-btn); border: 1.5px solid transparent;
+      font-size: 16px; font-weight: 500; line-height: 1; white-space: nowrap;
+      transition: background .15s, color .15s, border-color .15s, transform .1s;
+    }
+    .btn:active { transform: scale(.98); }
+    .btn:disabled { opacity: .5; pointer-events: none; }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-red:hover { background: var(--red-dark); }
+    .btn-ghost { border-color: currentColor; }
+    .btn-ghost:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+    .btn-quiet { color: var(--muted); }
+    .btn-quiet:hover { color: var(--text); }
+    .btn-sm { min-height: 36px; padding: 0 16px; font-size: 14px; }
+    .btn-block { width: 100%; }
+    .btn-danger { color: var(--red); }
+    .icon-btn {
+      width: 40px; height: 40px; display: inline-grid; place-items: center; border-radius: var(--r-sm); flex: none;
+      color: var(--muted);
+    }
+    .icon-btn:hover { color: var(--text); background: color-mix(in srgb, currentColor 8%, transparent); }
+    .icon-btn svg, .ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+    /* ---------- Superficies ---------- */
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 20px; }
+    .stage { background: var(--stage); color: var(--stage-text); }
+    .stage .muted { color: var(--stage-muted); }
+    .page-head { padding: 32px 0 20px; }
+    .section { margin-top: 40px; }
+    .section-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+    .stack > * + * { margin-top: 12px; }
+    .row { display: flex; align-items: center; gap: 12px; }
+    .grow { flex: 1; min-width: 0; }
+    .divider { border-top: 1px solid var(--line); }
+
+    /* ---------- Formularios ---------- */
+    .input {
+      width: 100%; min-width: 0; height: 48px; padding: 0 16px; font-size: 15px;
+      background: var(--surface); border: 1px solid var(--input-line); border-radius: var(--r-sm);
+      transition: border-color .15s, box-shadow .15s; -moz-appearance: textfield; appearance: none;
+    }
+    textarea.input { height: auto; min-height: 96px; padding: 12px 16px; resize: vertical; }
+    select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23888b93' stroke-width='1.5'%3E%3Cpath d='M2 4.5l4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 16px center; padding-right: 40px; }
+    .input::placeholder { color: var(--faint); }
+    .input:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 3px var(--red-ring); }
+    .input::-webkit-inner-spin-button, .input::-webkit-outer-spin-button { -webkit-appearance: none; }
+    .stage .input { background: transparent; border-color: var(--stage-line); color: #fff; }
+    .stage .input::placeholder { color: var(--slate); }
+    .label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; }
+
+    .seg { display: flex; padding: 3px; gap: 3px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--text) 6%, transparent); }
+    .seg button { flex: 1; min-height: 34px; padding: 0 10px; border-radius: 4px; font-size: 13px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+    .seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
+
+    .switch { width: 44px; height: 26px; border-radius: 204px; background: var(--line); position: relative; flex: none; transition: background .2s; }
+    .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+    .switch.on { background: var(--text); }
+    .switch.on::after { transform: translateX(18px); background: var(--surface); }
+
+    .tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: var(--r-sm); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+    .tag-red { background: var(--red); border-color: var(--red); color: #fff; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
+
+    /* ---------- Escala de rodilla 0–10 ---------- */
+    .knee { display: grid; grid-template-columns: repeat(11, 1fr); gap: 3px; }
+    .knee button { height: 40px; border-radius: var(--r-sm); font-size: 14px; font-weight: 500; background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--muted); }
+    .knee button:hover { color: var(--text); }
+    .stage .knee button { background: var(--stage-2); color: var(--stage-muted); }
+    .knee button.k-ok  { background: var(--ok);   color: #fff; }
+    .knee button.k-warn{ background: var(--warn); color: var(--carbon); }
+    .knee button.k-bad { background: var(--red);  color: #fff; }
+    .knee-legend { display: flex; justify-content: space-between; margin-top: 6px; }
+
+    /* =====================================================================
+       Navegación: barra superior + barra inferior en celular,
+       barra lateral oscura en escritorio.
+       ===================================================================== */
+    .topnav { position: sticky; top: 0; z-index: 40; height: var(--nav-h); background: var(--carbon); color: #fff; }
+    .topnav .wrap { max-width: none; height: 100%; display: flex; align-items: center; gap: 12px; }
+    .topnav .icon-btn { color: var(--fog); }
+    .topnav .icon-btn:hover { color: #fff; background: var(--stage-2); }
+    .wordmark { font-size: 16px; font-weight: 600; letter-spacing: 0.12em; color: #fff; }
+    .live-pill { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border-radius: 204px; background: var(--red); color: #fff; font-size: 13px; font-weight: 500; }
+    .live-pill i { width: 6px; height: 6px; border-radius: 50%; background: #fff; animation: pulse 1.6s infinite; }
+    @keyframes pulse { 50% { opacity: .3; } }
+
+    .tabbar {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--carbon);
+      display: grid; grid-template-columns: repeat(5, 1fr); padding-bottom: env(safe-area-inset-bottom);
+    }
+    .tabbar button { height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--steel); font-size: 11px; font-weight: 500; position: relative; }
+    .tabbar button.on { color: #fff; }
+    .tabbar button.on::before { content: ''; position: absolute; top: 0; left: 30%; right: 30%; height: 2px; background: var(--red); }
+    .tabbar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+    .sidebar { display: none; }
+    .sidebar nav button {
+      width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r-sm);
+      font-size: 14px; font-weight: 500; color: var(--fog); text-align: left; position: relative;
+    }
+    .sidebar nav button:hover { color: #fff; background: var(--stage-2); }
+    .sidebar nav button.on { color: #fff; background: var(--stage-2); }
+    .sidebar nav button.on::before { content: ''; position: absolute; left: -12px; top: 10px; bottom: 10px; width: 2px; background: var(--red); }
+    .sidebar nav button:disabled { opacity: .45; cursor: default; background: none; color: var(--fog); }
+    .sidebar .ico { width: 20px; height: 20px; }
+
+    @media (min-width: 1024px) {
+      :root { --nav-h: 0px; }
+      body { padding-bottom: 0; padding-left: var(--side-w); }
+      body.gated { padding-left: 0; }
+      .topnav, .tabbar { display: none; }
+      .sidebar {
+        display: flex; flex-direction: column; position: fixed; left: 0; top: 0; bottom: 0; width: var(--side-w); z-index: 40;
+        background: var(--carbon); color: #fff; padding: 24px 12px;
+      }
+      .page { padding: 0 40px; }
+      .page-head { padding-top: 48px; }
+      .page-head .h1 { font-size: 40px; }
+    }
+
+    /* =====================================================================
+       Inicio: panel con agenda, números y módulos
+       ===================================================================== */
+    .hero { margin: 0 -16px; padding: 24px 16px 32px; }
+    .hero-grid { display: grid; gap: 28px; }
+    .hero-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 24px; }
+    .hero-actions .btn-ghost { color: #fff; }
+    .agenda { border-top: 1px solid var(--stage-line); }
+    .agenda-day { display: flex; align-items: center; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--stage-line); }
+    .agenda-day .d { width: 64px; flex: none; display: flex; align-items: baseline; gap: 6px; }
+    .agenda-day .d b { font-size: 20px; font-weight: 300; }
+    .agenda-day .d span { font-size: 11px; font-weight: 500; color: var(--stage-muted); text-transform: uppercase; }
+    .agenda-day .what { flex: 1; min-width: 0; font-size: 14px; color: var(--stage-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .agenda-day.hecho .what { color: #fff; font-weight: 500; }
+    .agenda-day.hoy .d b { color: var(--red); font-weight: 500; }
+    .agenda-day .mark { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--stage-line); flex: none; }
+    .agenda-day.hecho .mark { background: #fff; border-color: #fff; }
+    .agenda-day.hoy .mark { border-color: var(--red); }
+
+    .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 24px; }
+    .stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 16px 20px; }
+    .stat .v { font-size: 32px; font-weight: 300; line-height: 1.2; letter-spacing: -0.006em; margin-top: 4px; }
+    .stat .v small { font-size: 14px; font-weight: 400; color: var(--muted); margin-left: 4px; }
+
+    .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .tile { display: block; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 8px; transition: border-color .15s; }
+    .tile .art { aspect-ratio: 16 / 11; border-radius: 16px; background: var(--art-bg); color: #fff; display: grid; place-items: center; overflow: hidden; position: relative; }
+    .tile .art svg { width: 78%; height: auto; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: transform .35s ease; }
+    .tile .art .tag { position: absolute; top: 10px; left: 10px; }
+    .tile .meta { padding: 12px 8px 6px; }
+    .tile .meta .h2 { font-size: 17px; }
+    .tile:not(:disabled):hover { border-color: var(--text); }
+    .tile:not(:disabled):hover .art svg { transform: translateY(-4px) scale(1.03); }
+    .tile:disabled { cursor: default; }
+    .tile:disabled .art svg { opacity: .35; }
+    .tile:disabled .meta { opacity: .6; }
+    .tile.big .art { aspect-ratio: auto; height: 100%; min-height: 160px; }
+
+    @media (min-width: 700px) {
+      .stats { grid-template-columns: repeat(4, 1fr); }
+      .tiles { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (min-width: 1024px) {
+      .hero { margin: 32px 0 0; padding: 40px; border-radius: var(--r-card); }
+      .hero-grid { grid-template-columns: 1.15fr 1fr; gap: 48px; align-items: start; }
+      .hero .display { font-size: 56px; }
+      .tiles { grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    }
+
+    /* ---------- Listas de rutinas ---------- */
+    .route {
+      width: 100%; display: flex; align-items: center; gap: 16px; text-align: left;
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 18px 20px;
+      transition: border-color .15s;
+    }
+    .route:hover { border-color: var(--text); }
+    .route .go { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--line); flex: none; }
+    .route:hover .go { background: var(--text); color: var(--surface); border-color: var(--text); }
+    .route.free { background: transparent; border-style: dashed; }
+    .route-grid { display: grid; gap: 12px; }
+    @media (min-width: 900px) { .route-grid { grid-template-columns: repeat(2, 1fr); gap: 16px; } }
+    .list-row { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+    .list-row:last-child { border-bottom: 0; }
+    .add-ex { width: 100%; min-height: 64px; border: 1.5px dashed var(--input-line); border-radius: var(--r-card); color: var(--muted); font-weight: 500; }
+    .add-ex:hover { color: var(--text); border-color: var(--text); }
+
+    /* =====================================================================
+       Sesión
+       ===================================================================== */
+    .sess-head { position: sticky; top: var(--nav-h); z-index: 30; padding: 16px 0 0; }
+    .sess-head .page { display: flex; align-items: center; gap: 12px; }
+    .progress { height: 3px; background: var(--stage-2); margin-top: 16px; }
+    .progress i { display: block; height: 100%; background: var(--red); transition: width .3s; }
+    .sess-grid { display: block; }
+    .ex-index { font-size: 12px; font-weight: 500; color: var(--faint); letter-spacing: .025em; }
+    .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .chip { font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--muted); }
+    .sets { margin-top: 16px; }
+    .set-row { display: grid; grid-template-columns: 28px 1fr 14px 1fr 48px; gap: 8px; align-items: center; }
+    .set-row + .set-row { margin-top: 8px; }
+    .set-row .input { height: 48px; text-align: center; font-size: 18px; font-weight: 500; padding: 0 4px; }
+    .set-row.head { font-size: 12px; font-weight: 500; color: var(--faint); letter-spacing: .025em; text-transform: uppercase; }
+    .set-row.head span { text-align: center; }
+    .set-row.done .input { color: var(--muted); border-color: var(--line); }
+    .check { width: 48px; height: 48px; border-radius: var(--r-sm); border: 1.5px solid var(--input-line); display: grid; place-items: center; color: transparent; transition: all .15s; }
+    .check svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .check.on { background: var(--text); border-color: var(--text); color: var(--surface); }
+    .ex-card.complete { border-color: var(--text); }
+    .menu { position: absolute; right: 0; top: 44px; z-index: 20; min-width: 160px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px; }
+    .menu button { display: block; width: 100%; text-align: left; padding: 10px 12px; border-radius: var(--r-sm); font-size: 14px; }
+    .menu button:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+
+    /* Cierre: en celular, banda oscura de borde a borde que llega a la barra inferior */
+    .finish { margin: 32px -16px calc(-76px - env(safe-area-inset-bottom)); padding: 40px 16px calc(124px + env(safe-area-inset-bottom)); }
+    .rest {
+      position: fixed; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 45;
+      height: 48px; padding: 0 20px; border-radius: 204px; background: var(--red); color: #fff;
+      display: inline-flex; align-items: center; gap: 10px; font-weight: 500; font-size: 15px;
+    }
+    @media (min-width: 1024px) {
+      .rest { bottom: 24px; right: 24px; }
+      .sess-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; margin-top: 24px; }
+      .sess-grid > .stack { margin-top: 0 !important; }
+      .finish { margin: 0; padding: 28px; border-radius: var(--r-card); position: sticky; top: 120px; }
+      .finish .display { font-size: 40px; }
+    }
+    @media (min-width: 1400px) {
+      .ex-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+      .ex-list > * + * { margin-top: 0 !important; }
+      .ex-list .add-ex { grid-column: 1 / -1; }
+    }
+
+    /* ---------- Historial ---------- */
+    .hist { width: 100%; display: flex; align-items: center; gap: 16px; text-align: left; padding: 16px 0; }
+    .hist .day { width: 48px; flex: none; text-align: center; }
+    .hist .day b { display: block; font-size: 28px; font-weight: 300; line-height: 1.1; }
+
+    /* ---------- Ejercicios ---------- */
+    .ex-groups { margin-top: 24px; }
+    .ex-groups > section { break-inside: avoid; margin-bottom: 24px; }
+    @media (min-width: 900px) {
+      .ex-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px; align-items: start; }
+      .ex-layout > .card { position: sticky; top: 24px; }
+      .ex-groups { margin-top: 0; columns: 2; column-gap: 16px; }
+    }
+
+    /* ---------- Hoja inferior (modal) ---------- */
+    .sheet-bg { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .5); }
+    .sheet {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; max-height: 88dvh; display: flex; flex-direction: column;
+      background: var(--surface); border-radius: var(--r-card) var(--r-card) 0 0; padding: 20px 16px calc(16px + env(safe-area-inset-bottom));
+      max-width: 680px; margin: 0 auto;
+    }
+    @media (min-width: 1024px) {
+      .sheet { bottom: auto; top: 50%; left: calc(50% + var(--side-w) / 2); right: auto; width: 560px; transform: translate(-50%, -50%); border-radius: var(--r-card); max-height: 80dvh; padding: 24px; }
+    }
+    .sheet .scroll { overflow-y: auto; margin: 12px -16px 0; padding: 0 16px; }
+    .pick { width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); text-align: left; }
+    .pick:hover { color: var(--red); }
+
+    /* ---------- Aviso ---------- */
+    .toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 80; max-width: calc(100% - 32px);
+      padding: 12px 20px; border-radius: 204px; background: var(--carbon); color: #fff; font-size: 14px; font-weight: 500; }
+    .toast.error { background: var(--red); }
+
+    /* ---------- Pantallas de acceso ---------- */
+    .gate { min-height: 100dvh; display: flex; flex-direction: column; justify-content: flex-end; padding: 48px 0 calc(48px + env(safe-area-inset-bottom)); }
+    .gate .wrap { width: 100%; max-width: 440px; }
+    @media (min-width: 1024px) { .gate { justify-content: center; } }
+
+    .spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
   </style>
 </head>
-<body class="min-h-screen bg-base-200" x-data="app()" x-init="init()">
+<body x-data="app()" x-init="init()" :class="(!user || ['config','login'].includes(view)) && 'gated'">
 
-<!-- ============ Aviso flotante ============ -->
-<div class="toast toast-top toast-center z-50" x-show="toast.msg" x-cloak>
-  <div class="alert" :class="toast.type === 'error' ? 'alert-error' : 'alert-success'">
-    <span x-text="toast.msg"></span>
-  </div>
-</div>
+<div class="toast" :class="toast.type === 'error' && 'error'" x-show="toast.msg" x-transition.opacity x-cloak x-text="toast.msg"></div>
 
 <!-- ============ Configuración inicial ============ -->
 <template x-if="view === 'config'">
-  <main class="max-w-md mx-auto p-4 space-y-4">
-    <h1 class="text-2xl font-bold mt-6">Configurar Supabase</h1>
-    <p class="text-sm opacity-70">Lo encontrás en Supabase › Project Settings › API. Se guarda solo en este navegador.</p>
-    <label class="form-control">
-      <span class="label-text mb-1">Project URL</span>
-      <input class="input input-bordered" x-model="cfg.url" placeholder="https://xxxx.supabase.co">
-    </label>
-    <label class="form-control">
-      <span class="label-text mb-1">Clave pública (anon / publishable)</span>
-      <input class="input input-bordered" x-model="cfg.key" placeholder="eyJ... o sb_publishable_...">
-    </label>
-    <button class="btn btn-primary w-full" @click="saveConfig()">Guardar</button>
+  <main class="stage gate">
+    <div class="wrap stack">
+      <p class="micro muted">Primera vez</p>
+      <h1 class="display">Conectá<br>tu base.</h1>
+      <p class="muted small" style="margin-bottom:12px">Supabase › Project Settings › API. Se guarda solo en este navegador.</p>
+      <div><label class="label">Project URL</label><input class="input" x-model="cfg.url" placeholder="https://xxxx.supabase.co"></div>
+      <div><label class="label">Clave pública (anon / publishable)</label><input class="input" x-model="cfg.key" placeholder="eyJ… o sb_publishable_…"></div>
+      <button class="btn btn-red btn-block" style="margin-top:20px" @click="saveConfig()">Guardar</button>
+    </div>
   </main>
 </template>
 
 <!-- ============ Login ============ -->
 <template x-if="view === 'login'">
-  <main class="max-w-md mx-auto p-4 space-y-4">
-    <h1 class="text-3xl font-bold mt-10">Entreno</h1>
-    <input class="input input-bordered w-full" type="email" x-model="login.email" placeholder="Email" autocomplete="username">
-    <input class="input input-bordered w-full" type="password" x-model="login.password" placeholder="Contraseña" autocomplete="current-password" @keydown.enter="doLogin()">
-    <button class="btn btn-primary w-full" :disabled="busy" @click="doLogin()">
-      <span x-show="busy" class="loading loading-spinner"></span> Entrar
-    </button>
-    <button class="btn btn-ghost btn-sm w-full" @click="view = 'config'">Cambiar configuración</button>
+  <main class="stage gate">
+    <div class="wrap stack">
+      <p class="micro muted">Registro de entrenamiento</p>
+      <h1 class="display" style="font-size:64px">Entreno.</h1>
+      <div style="height:20px"></div>
+      <input class="input" type="email" x-model="login.email" placeholder="Email" autocomplete="username">
+      <input class="input" type="password" x-model="login.password" placeholder="Contraseña" autocomplete="current-password" @keydown.enter="doLogin()">
+      <button class="btn btn-red btn-block" style="margin-top:20px" :disabled="busy" @click="doLogin()"><span x-show="busy" class="spin"></span> Entrar</button>
+      <button class="btn btn-quiet btn-sm btn-block" @click="view = 'config'">Cambiar configuración</button>
+    </div>
   </main>
 </template>
 
 <!-- ============ App ============ -->
 <template x-if="user && !['config','login'].includes(view)">
   <div>
-    <header class="navbar bg-base-100 sticky top-0 z-30 shadow h-16">
-      <button class="btn btn-ghost btn-square hidden lg:inline-flex" @click="toggleSidebar()" aria-label="Menú">
-        <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
-      </button>
-      <div class="flex-1 px-2 font-bold text-lg" x-text="titles[view] || 'Entreno'"></div>
-      <template x-if="draft && view !== 'session'">
-        <button class="btn btn-sm btn-primary" @click="view = 'session'">Sesión en curso</button>
-      </template>
-      <template x-if="draft && view === 'session'">
-        <button class="btn btn-sm btn-primary" @click="document.getElementById('fin-sesion')?.scrollIntoView({ behavior: 'smooth' })">Terminar ↓</button>
-      </template>
-    </header>
-
-    <!-- Menú lateral (solo escritorio) -->
-    <aside x-show="sidebarOpen" class="hidden lg:block fixed top-16 left-0 bottom-0 w-56 bg-base-100 border-r border-base-300 z-20 p-3">
-      <ul class="menu gap-1 p-0">
+    <!-- Barra lateral (escritorio) -->
+    <aside class="sidebar">
+      <button class="wordmark" style="text-align:left; padding:0 12px 28px" @click="go('home')">ENTRENO</button>
+      <nav class="stack" style="--gap:2px">
         <template x-for="n in navItems" :key="n.id">
-          <li><a :class="view === n.id && 'active'" @click="go(n.id)" x-text="n.label"></a></li>
+          <button :class="view === n.id && 'on'" @click="go(n.id)" style="margin-top:2px">
+            <svg class="ico" viewBox="0 0 24 24" x-html="n.icon"></svg><span x-text="n.label"></span>
+          </button>
         </template>
-      </ul>
+      </nav>
+      <p class="micro" style="color:var(--slate); padding:28px 12px 8px">Próximamente</p>
+      <nav>
+        <template x-for="m in modules.filter(m => m.pronto)" :key="m.id">
+          <button disabled style="margin-top:2px"><svg class="ico" viewBox="0 0 24 24" x-html="m.icon"></svg><span x-text="m.titulo"></span></button>
+        </template>
+      </nav>
+      <div style="margin-top:auto; padding:0 12px" class="stack">
+        <template x-if="draft && view !== 'session'">
+          <button class="live-pill" style="width:100%; justify-content:center" @click="view = 'session'; scrollTop()"><i></i> En curso · <span class="num" x-text="elapsed()"></span></button>
+        </template>
+        <p class="small" style="color:var(--steel); overflow:hidden; text-overflow:ellipsis" x-text="user?.email"></p>
+      </div>
     </aside>
 
-    <div class="transition-[padding]" :class="sidebarOpen && 'lg:pl-56'">
-    <main class="max-w-xl mx-auto p-3 space-y-4">
+    <!-- Barra superior (celular) -->
+    <header class="topnav">
+      <div class="wrap">
+        <button class="wordmark" @click="go('home')">ENTRENO</button>
+        <span class="grow"></span>
+        <template x-if="draft && view !== 'session'">
+          <button class="live-pill" @click="view = 'session'; scrollTop()"><i></i> En curso · <span class="num" x-text="elapsed()"></span></button>
+        </template>
+        <button class="icon-btn" @click="go('ajustes')" aria-label="Ajustes"><svg viewBox="0 0 24 24" x-html="ICONS.ajustes"></svg></button>
+      </div>
+    </header>
 
-      <!-- ---------- Inicio ---------- -->
-      <template x-if="view === 'home'">
-        <section class="space-y-4">
+    <!-- ---------------- Inicio ---------------- -->
+    <template x-if="view === 'home'">
+      <div class="page">
+        <section class="stage hero">
+          <div class="hero-grid">
+            <div>
+              <p class="micro muted" x-text="longDate()"></p>
+              <h1 class="display" style="margin-top:8px" x-text="greeting() + '.'"></h1>
+              <p class="muted" style="margin-top:12px; max-width:420px" x-text="heroLine()"></p>
+              <div class="hero-actions">
+                <template x-if="draft">
+                  <button class="btn btn-red" @click="view = 'session'; scrollTop()">Seguir con <span x-text="draft.rutina_nombre || 'la sesión'"></span> · <span class="num" x-text="elapsed()"></span></button>
+                </template>
+                <template x-if="!draft">
+                  <button class="btn btn-red" @click="go('entrenar')">Empezar entrenamiento</button>
+                </template>
+                <button class="btn btn-ghost" @click="go('history')">Ver historial</button>
+              </div>
+            </div>
+            <div>
+              <div class="row" style="justify-content:space-between; margin-bottom:8px">
+                <p class="micro muted">Agenda · esta semana</p>
+                <p class="micro muted num" x-text="weekCount() + ' / 7'"></p>
+              </div>
+              <div class="agenda">
+                <template x-for="d in agenda()" :key="d.iso">
+                  <div class="agenda-day" :class="{ hecho: d.items.length, hoy: d.hoy }">
+                    <div class="d"><b class="num" x-text="d.num"></b><span x-text="d.dia"></span></div>
+                    <span class="what" x-text="d.texto"></span>
+                    <span class="mark"></span>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </div>
+        </section>
 
-          <!-- Rodilla del día siguiente pendiente -->
-          <template x-if="pendingKnee">
-            <div class="card bg-base-100 shadow">
-              <div class="card-body p-4">
-                <h2 class="font-semibold">¿Cómo amaneció la rodilla?</h2>
-                <p class="text-sm opacity-70">Después de <span x-text="pendingKnee.rutinas?.nombre || 'la sesión'"></span> del <span x-text="fmtDate(pendingKnee.fecha)"></span>. Molestia de 0 a 10.</p>
-                <div class="flex flex-wrap gap-1 mt-2">
-                  <template x-for="n in 11" :key="n">
-                    <button class="btn btn-sm btn-square" :class="kneeColor(n-1)" @click="saveNextDayKnee(n-1)" x-text="n-1"></button>
+        <div class="stats">
+          <div class="stat"><p class="micro muted">Este mes</p><p class="v num"><span x-text="monthCount()"></span><small>sesiones</small></p></div>
+          <div class="stat"><p class="micro muted">Racha</p><p class="v num"><span x-text="streak()"></span><small x-text="streak() === 1 ? 'semana' : 'semanas'"></small></p></div>
+          <div class="stat"><p class="micro muted">Rodilla · últimas 5</p><p class="v num"><span x-text="kneeAvg()"></span><small>/ 10</small></p></div>
+          <div class="stat"><p class="micro muted">Última sesión</p><p class="v" style="font-size:22px; padding-top:6px" x-text="history[0] ? relDays(history[0].fecha) : '—'"></p></div>
+        </div>
+
+        <template x-if="pendingKnee">
+          <section class="section">
+            <div class="card" style="max-width:640px">
+              <p class="micro muted">Control del día siguiente</p>
+              <h2 class="h2" style="margin:4px 0 2px">¿Cómo amaneció la rodilla?</h2>
+              <p class="small muted">Después de <span x-text="pendingKnee.rutinas?.nombre || 'la sesión'"></span> del <span x-text="fmtDate(pendingKnee.fecha)"></span>.</p>
+              <div class="knee" style="margin-top:16px">
+                <template x-for="n in 11" :key="n"><button @click="saveNextDayKnee(n - 1)" x-text="n - 1"></button></template>
+              </div>
+              <div class="knee-legend micro faint"><span>Nada</span><span>Mucha</span></div>
+            </div>
+          </section>
+        </template>
+
+        <section class="section">
+          <div class="section-head"><h2 class="h3">Tu espacio</h2></div>
+          <div class="tiles">
+            <template x-for="m in modules" :key="m.id">
+              <button class="tile" :disabled="!!m.pronto" @click="go(m.id)">
+                <div class="art">
+                  <template x-if="m.pronto"><span class="tag" style="background:var(--stage-2); border-color:var(--stage-line); color:var(--fog)">Pronto</span></template>
+                  <svg viewBox="0 0 200 130" x-html="m.art"></svg>
+                </div>
+                <div class="meta">
+                  <div class="h2" x-text="m.titulo"></div>
+                  <div class="small muted" x-text="moduleMeta(m)"></div>
+                </div>
+              </button>
+            </template>
+          </div>
+        </section>
+        <div style="height:48px"></div>
+      </div>
+    </template>
+
+    <!-- ---------------- Entrenar ---------------- -->
+    <template x-if="view === 'entrenar'">
+      <div class="page">
+        <section class="page-head">
+          <p class="micro muted">Empezar</p>
+          <h1 class="h1">¿Qué entrenás hoy?</h1>
+        </section>
+        <template x-if="draft">
+          <button class="btn btn-red" style="margin-bottom:16px" @click="view = 'session'; scrollTop()">Seguir con la sesión en curso · <span class="num" x-text="elapsed()"></span></button>
+        </template>
+        <div class="route-grid">
+          <template x-for="r in rutinas.filter(r => r.activa)" :key="r.id">
+            <button class="route" @click="startSession(r)">
+              <div class="grow">
+                <div class="h2" x-text="r.nombre"></div>
+                <div class="small muted">
+                  <span style="text-transform:capitalize" x-text="r.tipo || 'otro'"></span> ·
+                  <span x-text="(r.rutina_ejercicios || []).length + ' ejercicios'"></span> ·
+                  <span x-text="sinceText(r)"></span>
+                </div>
+              </div>
+              <span class="go"><svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+            </button>
+          </template>
+          <button class="route free" @click="startSession(null)">
+            <div class="grow">
+              <div class="h2">Sesión libre</div>
+              <div class="small muted">Sin plantilla, agregás lo que hagas</div>
+            </div>
+            <span class="go"><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+          </button>
+        </div>
+      </div>
+    </template>
+
+    <!-- ---------------- Sesión en curso ---------------- -->
+    <template x-if="view === 'session' && draft">
+      <div>
+        <section class="stage sess-head">
+          <div class="page">
+            <div class="grow">
+              <p class="micro muted">Sesión en curso · <span x-text="fmtDate(draft.fecha)"></span></p>
+              <h1 class="h1" x-text="draft.rutina_nombre || 'Sesión libre'"></h1>
+            </div>
+            <div style="text-align:right">
+              <div class="h2 num" x-text="elapsed()"></div>
+              <div class="micro muted num" x-text="doneSeries() + ' / ' + totalSeries() + ' series'"></div>
+            </div>
+          </div>
+          <div class="progress"><i :style="'width:' + (totalSeries() ? doneSeries() / totalSeries() * 100 : 0) + '%'"></i></div>
+        </section>
+
+        <div class="page">
+          <div class="sess-grid">
+            <div class="stack ex-list" style="margin-top:16px">
+              <template x-for="(it, i) in draft.items" :key="it.key">
+                <article class="card ex-card" :class="isComplete(it) && 'complete'">
+                  <div class="row" style="align-items:flex-start">
+                    <div class="grow">
+                      <div class="ex-index num" x-text="String(i + 1).padStart(2, '0') + (isComplete(it) ? ' · COMPLETO' : '')"></div>
+                      <h2 class="h2" x-text="it.nombre"></h2>
+                      <template x-if="it.reemplaza_nombre">
+                        <p class="small muted">En lugar de <span x-text="it.reemplaza_nombre"></span> · <span x-text="motivos[it.motivo_cambio]"></span></p>
+                      </template>
+                      <div class="chips">
+                        <template x-if="it.ultima === null"><span class="chip">Buscando la última vez…</span></template>
+                        <template x-if="it.ultima && !it.ultima.length"><span class="chip">Primera vez</span></template>
+                        <template x-if="it.ultima && it.ultima.length"><span class="chip" x-text="'Última · ' + fmtDate(it.ultima[0].fecha)"></span></template>
+                        <template x-for="(u, k) in (it.ultima || [])" :key="k"><span class="chip num" x-text="u.reps + '×' + Number(u.peso_kg)"></span></template>
+                      </div>
+                    </div>
+                    <div class="row" style="gap:0; position:relative" x-data="{ menu: false }" @click.outside="menu = false">
+                      <button class="icon-btn" title="Cambiar ejercicio" @click="openSwap(i)"><svg viewBox="0 0 24 24"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>
+                      <button class="icon-btn" title="Más" @click="menu = !menu"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+                      <div class="menu" x-show="menu" x-transition.opacity x-cloak>
+                        <button @click="moveItem(i, -1); menu = false">Subir</button>
+                        <button @click="moveItem(i, 1); menu = false">Bajar</button>
+                        <button class="btn-danger" @click="menu = false; removeItem(i)">Quitar ejercicio</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="sets">
+                    <div class="set-row head"><span>#</span><span>Reps</span><span></span><span x-text="unit(it.modo_peso)"></span><span></span></div>
+                    <template x-for="(se, j) in it.series" :key="j">
+                      <div class="set-row" :class="se.hecha && 'done'">
+                        <span class="small muted num" style="text-align:center" x-text="j + 1"></span>
+                        <input class="input num" type="number" inputmode="numeric" x-model.number="se.reps" @change="persistDraft()">
+                        <span class="faint" style="text-align:center">×</span>
+                        <input class="input num" type="number" inputmode="decimal" step="0.5" x-model.number="se.peso_kg" @change="persistDraft()">
+                        <button class="check" :class="se.hecha && 'on'" @click="toggleSerie(se)" :aria-label="'Serie ' + (j + 1) + ' hecha'"><svg viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7"/></svg></button>
+                      </div>
+                    </template>
+                  </div>
+
+                  <div class="row" style="margin-top:16px; flex-wrap:wrap">
+                    <div class="seg grow" style="min-width:220px">
+                      <template x-for="m in modos" :key="m[0]"><button :class="it.modo_peso === m[0] && 'on'" @click="it.modo_peso = m[0]; persistDraft()" x-text="m[1]"></button></template>
+                    </div>
+                    <div class="row" style="gap:4px">
+                      <button class="btn btn-ghost btn-sm" @click="addSerie(it)">+ Serie</button>
+                      <button class="btn btn-quiet btn-sm" :disabled="it.series.length <= 1" @click="it.series.pop(); persistDraft()">− Serie</button>
+                    </div>
+                  </div>
+                  <div style="margin-top:12px" x-data="{ open: !!it.notas }">
+                    <button class="small muted" x-show="!open" @click="open = true">+ Agregar nota</button>
+                    <input class="input" x-show="open" x-cloak placeholder="Nota del ejercicio" x-model="it.notas" @change="persistDraft()">
+                  </div>
+                </article>
+              </template>
+              <button class="add-ex" @click="openSwap(-1)">+ Agregar ejercicio</button>
+            </div>
+
+            <!-- Cierre: escenario oscuro con la acción principal -->
+            <aside id="fin-sesion" class="stage finish stack">
+              <p class="micro muted">Final</p>
+              <h2 class="display">Cerrar sesión.</h2>
+              <p class="muted" style="margin-bottom:8px"><span class="num" x-text="doneSeries()"></span> series hechas en <span class="num" x-text="elapsed() || '—'"></span>. Solo se guardan las marcadas.</p>
+              <div>
+                <label class="label">Rodilla durante la sesión</label>
+                <div class="knee">
+                  <template x-for="n in 11" :key="n"><button :class="draft.rodilla_durante === n - 1 && kneeColor(n - 1)" @click="draft.rodilla_durante = n - 1; persistDraft()" x-text="n - 1"></button></template>
+                </div>
+                <div class="knee-legend micro muted"><span>Nada</span><span>Mucha</span></div>
+              </div>
+              <textarea class="input" placeholder="Notas de la sesión" x-model="draft.notas" @change="persistDraft()"></textarea>
+              <button class="btn btn-red btn-block" style="margin-top:12px" :disabled="busy" @click="finishSession()"><span x-show="busy" class="spin"></span> Terminar y guardar</button>
+              <button class="btn btn-quiet btn-sm btn-block" style="color:var(--fog)" @click="discardSession()">Descartar sesión</button>
+            </aside>
+          </div>
+        </div>
+
+        <button class="rest" x-show="restStart && now - restStart < 600000" x-transition x-cloak @click="restStart = null">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4"/></svg>
+          <span>Descanso <span class="num" x-text="fmtDur(now - restStart)"></span></span>
+        </button>
+      </div>
+    </template>
+
+    <!-- ---------------- Historial ---------------- -->
+    <template x-if="view === 'history'">
+      <div class="page">
+        <div class="narrow">
+          <section class="page-head"><p class="micro muted">Registro</p><h1 class="h1">Historial</h1></section>
+          <template x-if="!history.length"><p class="muted">Todavía no hay sesiones.</p></template>
+          <template x-for="g in historyByMonth()" :key="g.key">
+            <section style="margin-bottom:24px">
+              <p class="micro muted" style="margin-bottom:8px" x-text="g.label"></p>
+              <div class="card" style="padding:0 20px">
+                <template x-for="(s, idx) in g.items" :key="s.id">
+                  <div :class="idx && 'divider'" x-data="{ open: false }">
+                    <button class="hist" @click="open = !open">
+                      <div class="day"><b class="num" x-text="Number(s.fecha.slice(8))"></b><span class="micro faint" x-text="weekdayShort(s.fecha)"></span></div>
+                      <div class="grow">
+                        <div style="font-weight:500" x-text="s.rutinas?.nombre || 'Sesión libre'"></div>
+                        <div class="small muted">
+                          <span x-text="(s.sesion_ejercicios || []).length + ' ejercicios'"></span>
+                          <template x-if="s.rodilla_durante !== null">
+                            <span> · rodilla <span class="num" x-text="s.rodilla_durante"></span><span x-show="s.rodilla_dia_siguiente !== null"> → <span class="num" x-text="s.rodilla_dia_siguiente"></span></span></span>
+                          </template>
+                        </div>
+                      </div>
+                      <svg class="ico faint" viewBox="0 0 24 24" :style="open && 'transform:rotate(180deg)'"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div x-show="open" x-collapse x-cloak style="padding:0 0 16px 64px">
+                      <template x-for="se in sortByOrden(s.sesion_ejercicios)" :key="se.id">
+                        <div style="margin-bottom:10px">
+                          <div class="small" style="font-weight:500">
+                            <span x-text="se.ejercicio?.nombre"></span>
+                            <template x-if="se.motivo_cambio"><span class="muted" style="font-weight:400"> · cambio: <span x-text="motivos[se.motivo_cambio]"></span></span></template>
+                          </div>
+                          <div class="small muted num" x-text="seriesText(se.series)"></div>
+                        </div>
+                      </template>
+                      <template x-if="s.notas"><p class="small muted" style="font-style:italic; margin-bottom:8px" x-text="s.notas"></p></template>
+                      <button class="small btn-danger" @click="deleteSession(s)">Eliminar sesión</button>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </section>
+          </template>
+        </div>
+      </div>
+    </template>
+
+    <!-- ---------------- Rutinas ---------------- -->
+    <template x-if="view === 'rutinas'">
+      <div class="page">
+        <template x-if="!editRutina">
+          <div>
+            <section class="page-head"><p class="micro muted">Plantillas</p><h1 class="h1">Rutinas</h1></section>
+            <div class="route-grid">
+              <template x-for="r in rutinas" :key="r.id">
+                <button class="route" @click="openRutina(r)" :style="!r.activa && 'opacity:.55'">
+                  <div class="grow">
+                    <div class="h2" x-text="r.nombre"></div>
+                    <div class="small muted">
+                      <span style="text-transform:capitalize" x-text="r.tipo || 'otro'"></span> ·
+                      <span x-text="(r.rutina_ejercicios || []).length + ' ejercicios'"></span><span x-show="!r.activa"> · oculta</span>
+                    </div>
+                  </div>
+                  <span class="small muted">Editar</span>
+                </button>
+              </template>
+              <button class="add-ex" @click="openRutina(null)">+ Nueva rutina</button>
+            </div>
+          </div>
+        </template>
+
+        <template x-if="editRutina">
+          <div class="narrow">
+            <section class="page-head">
+              <button class="small muted" @click="editRutina = null">← Rutinas</button>
+              <h1 class="h1" x-text="editRutina.id ? 'Editar rutina' : 'Nueva rutina'"></h1>
+            </section>
+            <div class="card stack">
+              <div><label class="label">Nombre</label><input class="input" x-model="editRutina.nombre" placeholder="Ej. Torso A"></div>
+              <div>
+                <label class="label">Tipo</label>
+                <div class="seg">
+                  <template x-for="t in ['torso','pierna','brazos','otro']" :key="t">
+                    <button :class="editRutina.tipo === t && 'on'" @click="editRutina.tipo = t" x-text="t[0].toUpperCase() + t.slice(1)"></button>
                   </template>
                 </div>
               </div>
-            </div>
-          </template>
-
-          <div class="card bg-base-100 shadow">
-            <div class="card-body p-4">
-              <h2 class="card-title">Empezar entrenamiento</h2>
-              <div class="grid grid-cols-2 gap-2 mt-2">
-                <template x-for="r in rutinas.filter(r => r.activa)" :key="r.id">
-                  <button class="btn btn-lg h-auto py-4 flex-col" @click="startSession(r)">
-                    <span x-text="r.nombre"></span>
-                    <span class="text-xs font-normal opacity-60" x-text="r.tipo"></span>
-                  </button>
-                </template>
-                <button class="btn btn-lg btn-outline h-auto py-4" @click="startSession(null)">Sesión libre</button>
+              <div class="row" style="padding-top:4px">
+                <span class="grow">Visible para entrenar</span>
+                <button class="switch" :class="editRutina.activa && 'on'" @click="editRutina.activa = !editRutina.activa" aria-label="Visible para entrenar"></button>
               </div>
             </div>
-          </div>
 
-          <div class="card bg-base-100 shadow">
-            <div class="card-body p-4">
-              <h2 class="card-title">Últimas sesiones</h2>
-              <template x-if="!history.length"><p class="opacity-60 text-sm">Todavía no hay sesiones.</p></template>
-              <template x-for="s in history.slice(0, 5)" :key="s.id">
-                <div class="flex justify-between py-2 border-b border-base-300 last:border-0">
-                  <span x-text="s.rutinas?.nombre || 'Libre'"></span>
-                  <span class="opacity-60 text-sm" x-text="fmtDate(s.fecha)"></span>
-                </div>
-              </template>
-            </div>
-          </div>
-        </section>
-      </template>
-
-      <!-- ---------- Sesión en curso ---------- -->
-      <template x-if="view === 'session' && draft">
-        <section class="space-y-3">
-          <div class="flex items-center justify-between">
-            <div>
-              <div class="text-xl font-bold" x-text="draft.rutina_nombre || 'Sesión libre'"></div>
-              <div class="text-sm opacity-60" x-text="fmtDate(draft.fecha)"></div>
-            </div>
-            <div class="text-right text-sm opacity-70"><span x-text="doneSeries()"></span> series hechas</div>
-          </div>
-
-          <template x-for="(it, i) in draft.items" :key="it.key">
-            <div class="card bg-base-100 shadow">
-              <div class="card-body p-3 gap-2">
-                <div class="flex items-start gap-2">
-                  <div class="flex-1">
-                    <div class="font-semibold text-lg leading-tight" x-text="it.nombre"></div>
-                    <template x-if="it.reemplaza_nombre">
-                      <div class="text-xs text-warning">En lugar de <span x-text="it.reemplaza_nombre"></span> (<span x-text="motivos[it.motivo_cambio]"></span>)</div>
-                    </template>
-                    <div class="text-xs opacity-60 mt-1" x-html="ultimaText(it)"></div>
-                  </div>
-                  <button class="btn btn-sm btn-outline btn-warning" @click="openSwap(i)">⇄ Cambiar</button>
-                  <div class="dropdown dropdown-end">
-                    <button tabindex="0" class="btn btn-ghost btn-sm btn-square">⋮</button>
-                    <ul tabindex="0" class="dropdown-content menu bg-base-200 rounded-box z-20 w-44 p-2 shadow">
-                      <li><a @click="moveItem(i, -1)">Subir</a></li>
-                      <li><a @click="moveItem(i, 1)">Bajar</a></li>
-                      <li><a class="text-error" @click="removeItem(i)">Quitar</a></li>
-                    </ul>
-                  </div>
-                </div>
-
-                <!-- Series -->
-                <div class="grid grid-cols-[1.5rem_1fr_1fr_2.75rem] gap-2 items-center text-xs opacity-60 px-1">
-                  <span>#</span><span>Reps</span><span>Peso</span><span></span>
-                </div>
-                <template x-for="(se, j) in it.series" :key="j">
-                  <div class="grid grid-cols-[1.5rem_1fr_1fr_2.75rem] gap-2 items-center" :class="se.hecha && 'opacity-60'">
-                    <span class="text-sm font-semibold text-center" x-text="j+1"></span>
-                    <input type="number" inputmode="numeric" class="input input-bordered input-sm text-center text-base" x-model.number="se.reps" @change="persistDraft()">
-                    <input type="number" inputmode="decimal" step="0.5" class="input input-bordered input-sm text-center text-base" x-model.number="se.peso_kg" @change="persistDraft()">
-                    <button class="btn btn-sm btn-square" :class="se.hecha ? 'btn-success' : 'btn-outline'" @click="se.hecha = !se.hecha; persistDraft()">✓</button>
-                  </div>
-                </template>
-
-                <div class="flex flex-wrap items-center gap-2 mt-1">
-                  <select class="select select-bordered select-xs" x-model="it.modo_peso" @change="persistDraft()">
-                    <option value="total">kg total</option>
-                    <option value="por_lado">kg por lado</option>
-                    <option value="por_brazo">kg por brazo</option>
-                  </select>
-                  <button class="btn btn-xs" @click="addSerie(it)">+ serie</button>
-                  <button class="btn btn-xs" :disabled="it.series.length <= 1" @click="it.series.pop(); persistDraft()">− serie</button>
-                </div>
-                <input class="input input-bordered input-sm" placeholder="Nota (opcional)" x-model="it.notas" @change="persistDraft()">
-              </div>
-            </div>
-          </template>
-
-          <button class="btn btn-outline w-full" @click="openSwap(-1)">+ Agregar ejercicio</button>
-
-          <div id="fin-sesion" class="card bg-base-100 shadow border border-primary/40">
-            <div class="card-body p-4 gap-3">
-              <h2 class="card-title">Terminar sesión</h2>
-              <h3 class="font-semibold text-sm">Rodilla durante la sesión (0 a 10)</h3>
-              <div class="flex flex-wrap gap-1">
-                <template x-for="n in 11" :key="n">
-                  <button class="btn btn-sm btn-square" :class="draft.rodilla_durante === n-1 ? kneeColor(n-1) : 'btn-ghost'" @click="draft.rodilla_durante = n-1; persistDraft()" x-text="n-1"></button>
-                </template>
-              </div>
-              <textarea class="textarea textarea-bordered" placeholder="Notas de la sesión" x-model="draft.notas" @change="persistDraft()"></textarea>
-              <button class="btn btn-primary w-full" :disabled="busy" @click="finishSession()">
-                <span x-show="busy" class="loading loading-spinner"></span> Terminar y guardar
-              </button>
-              <button class="btn btn-ghost btn-sm text-error" @click="discardSession()">Descartar sesión</button>
-            </div>
-          </div>
-        </section>
-      </template>
-
-      <!-- ---------- Historial ---------- -->
-      <template x-if="view === 'history'">
-        <section class="space-y-3">
-          <template x-if="!history.length"><p class="opacity-60">Todavía no hay sesiones.</p></template>
-          <template x-for="s in history" :key="s.id">
-            <div class="collapse collapse-arrow bg-base-100 shadow">
-              <input type="checkbox">
-              <div class="collapse-title">
-                <div class="font-semibold" x-text="s.rutinas?.nombre || 'Sesión libre'"></div>
-                <div class="text-xs opacity-60">
-                  <span x-text="fmtDate(s.fecha)"></span>
-                  <template x-if="s.rodilla_durante !== null"><span> · rodilla <span x-text="s.rodilla_durante"></span><template x-if="s.rodilla_dia_siguiente !== null"><span> → <span x-text="s.rodilla_dia_siguiente"></span></span></template></span></template>
-                </div>
-              </div>
-              <div class="collapse-content space-y-2 text-sm">
-                <template x-for="se in sortByOrden(s.sesion_ejercicios)" :key="se.id">
-                  <div>
-                    <div class="font-medium">
-                      <span x-text="se.ejercicio?.nombre"></span>
-                      <template x-if="se.motivo_cambio"><span class="text-warning text-xs"> (cambio: <span x-text="motivos[se.motivo_cambio]"></span>)</span></template>
-                    </div>
-                    <div class="opacity-70" x-text="seriesText(se.series)"></div>
-                  </div>
-                </template>
-                <template x-if="s.notas"><p class="italic opacity-70" x-text="s.notas"></p></template>
-                <button class="btn btn-xs btn-ghost text-error" @click="deleteSession(s)">Eliminar sesión</button>
-              </div>
-            </div>
-          </template>
-        </section>
-      </template>
-
-      <!-- ---------- Rutinas ---------- -->
-      <template x-if="view === 'rutinas'">
-        <section class="space-y-3">
-          <template x-if="!editRutina">
-            <div class="space-y-2">
-              <template x-for="r in rutinas" :key="r.id">
-                <div class="card bg-base-100 shadow">
-                  <div class="card-body p-4 flex-row items-center">
-                    <div class="flex-1">
-                      <div class="font-semibold" x-text="r.nombre"></div>
-                      <div class="text-xs opacity-60"><span x-text="r.tipo"></span><span x-show="!r.activa"> · oculta</span></div>
-                    </div>
-                    <button class="btn btn-sm" @click="openRutina(r)">Editar</button>
-                  </div>
-                </div>
-              </template>
-              <button class="btn btn-outline w-full" @click="openRutina(null)">+ Nueva rutina</button>
-            </div>
-          </template>
-
-          <template x-if="editRutina">
-            <div class="space-y-3">
-              <div class="card bg-base-100 shadow">
-                <div class="card-body p-4 gap-2">
-                  <input class="input input-bordered" x-model="editRutina.nombre" placeholder="Nombre (ej. Torso A)">
-                  <select class="select select-bordered" x-model="editRutina.tipo">
-                    <option value="torso">Torso</option><option value="pierna">Pierna</option>
-                    <option value="brazos">Brazos</option><option value="otro">Otro</option>
-                  </select>
-                  <label class="label cursor-pointer justify-start gap-2">
-                    <input type="checkbox" class="toggle toggle-sm" x-model="editRutina.activa"> <span>Visible en Inicio</span>
-                  </label>
-                </div>
-              </div>
-
+            <p class="micro muted" style="margin:24px 0 8px">Ejercicios · series × reps</p>
+            <div class="card" style="padding:4px 20px">
+              <template x-if="!editRutina.items.length"><p class="muted small" style="padding:16px 0">Todavía no tiene ejercicios.</p></template>
               <template x-for="(re, i) in editRutina.items" :key="re.key">
-                <div class="card bg-base-100 shadow">
-                  <div class="card-body p-3 gap-2">
-                    <div class="flex items-center gap-2">
-                      <span class="flex-1 font-medium" x-text="exName(re.ejercicio_id)"></span>
-                      <button class="btn btn-xs btn-ghost" @click="moveIn(editRutina.items, i, -1)">↑</button>
-                      <button class="btn btn-xs btn-ghost" @click="moveIn(editRutina.items, i, 1)">↓</button>
-                      <button class="btn btn-xs btn-ghost text-error" @click="editRutina.items.splice(i, 1)">✕</button>
-                    </div>
-                    <div class="flex items-center gap-2 text-sm">
-                      <input type="number" class="input input-bordered input-sm w-16 text-center" x-model.number="re.series_default"> series ×
-                      <input type="number" class="input input-bordered input-sm w-16 text-center" x-model.number="re.reps_default"> reps
-                    </div>
+                <div class="list-row" style="flex-wrap:wrap">
+                  <span class="faint num small" style="width:20px" x-text="i + 1"></span>
+                  <span class="grow" style="font-weight:500" x-text="exName(re.ejercicio_id)"></span>
+                  <div class="row" style="gap:6px">
+                    <input class="input num" style="width:52px;height:40px;text-align:center;padding:0" type="number" x-model.number="re.series_default">
+                    <span class="faint">×</span>
+                    <input class="input num" style="width:52px;height:40px;text-align:center;padding:0" type="number" x-model.number="re.reps_default">
+                  </div>
+                  <div class="row" style="gap:0">
+                    <button class="icon-btn" @click="moveIn(editRutina.items, i, -1)" aria-label="Subir"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
+                    <button class="icon-btn" @click="moveIn(editRutina.items, i, 1)" aria-label="Bajar"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+                    <button class="icon-btn" @click="editRutina.items.splice(i, 1)" aria-label="Quitar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
                   </div>
                 </div>
               </template>
-
-              <select class="select select-bordered w-full" @change="addToRutina($event.target.value); $event.target.value = ''">
-                <option value="">+ Agregar ejercicio…</option>
-                <template x-for="e in activeExercises()" :key="e.id"><option :value="e.id" x-text="e.nombre"></option></template>
-              </select>
-
-              <div class="flex gap-2">
-                <button class="btn flex-1" @click="editRutina = null">Cancelar</button>
-                <button class="btn btn-primary flex-1" :disabled="busy" @click="saveRutina()">Guardar rutina</button>
-              </div>
             </div>
-          </template>
-        </section>
-      </template>
-
-      <!-- ---------- Ejercicios (catálogo) ---------- -->
-      <template x-if="view === 'ejercicios'">
-        <section class="space-y-3">
-          <div class="card bg-base-100 shadow">
-            <div class="card-body p-4 gap-2">
-              <h2 class="font-semibold">Nuevo ejercicio</h2>
-              <input class="input input-bordered" x-model="newEx.nombre" placeholder="Nombre">
-              <div class="flex gap-2">
-                <input class="input input-bordered flex-1" x-model="newEx.grupo_muscular" placeholder="Grupo muscular">
-                <select class="select select-bordered" x-model="newEx.equipo">
-                  <option value="maquina">Máquina</option><option value="barra">Barra</option>
-                  <option value="mancuerna">Mancuerna</option><option value="polea">Polea</option>
-                  <option value="peso_corporal">Peso corporal</option><option value="otro">Otro</option>
-                </select>
-              </div>
-              <label class="label cursor-pointer justify-start gap-2">
-                <input type="checkbox" class="checkbox checkbox-sm" x-model="newEx.carga_rodilla"> <span>Carga la rodilla</span>
-              </label>
-              <button class="btn btn-primary" @click="addExercise()">Agregar</button>
+            <select class="input" style="margin-top:12px" @change="addToRutina($event.target.value); $event.target.value = ''">
+              <option value="">+ Agregar ejercicio…</option>
+              <template x-for="e in activeExercises()" :key="e.id"><option :value="e.id" x-text="e.nombre"></option></template>
+            </select>
+            <div class="row" style="margin:24px 0 48px">
+              <button class="btn btn-ghost grow" @click="editRutina = null">Cancelar</button>
+              <button class="btn btn-red grow" :disabled="busy" @click="saveRutina()">Guardar rutina</button>
             </div>
           </div>
-          <template x-for="g in exerciseGroups()" :key="g.grupo">
-            <div class="card bg-base-100 shadow">
-              <div class="card-body p-4 gap-1">
-                <h3 class="font-semibold capitalize" x-text="g.grupo"></h3>
-                <template x-for="e in g.items" :key="e.id">
-                  <div class="flex items-center gap-2 py-1">
-                    <span class="flex-1" :class="!e.activo && 'line-through opacity-50'" x-text="e.nombre"></span>
-                    <span x-show="e.carga_rodilla" class="badge badge-warning badge-sm">rodilla</span>
-                    <input type="checkbox" class="toggle toggle-xs" :checked="e.activo" @change="toggleExercise(e)">
-                  </div>
-                </template>
-              </div>
-            </div>
-          </template>
-        </section>
-      </template>
+        </template>
+      </div>
+    </template>
 
-      <!-- ---------- Ajustes ---------- -->
-      <template x-if="view === 'ajustes'">
-        <section class="space-y-2">
-          <h2 class="font-semibold">Tema de colores</h2>
-          <div class="grid grid-cols-2 gap-2 pb-2">
-            <template x-for="t in themes" :key="t.id">
-              <button :data-theme="t.id" class="rounded-box border-2 p-3 text-left bg-base-100 text-base-content"
-                      :class="theme === t.id ? 'border-primary' : 'border-base-300'" @click="setTheme(t.id)">
-                <div class="font-semibold text-sm" x-text="t.nombre"></div>
-                <div class="text-xs opacity-60 mb-2" x-text="t.desc"></div>
-                <div class="flex gap-1">
-                  <span class="w-5 h-5 rounded bg-primary"></span>
-                  <span class="w-5 h-5 rounded bg-secondary"></span>
-                  <span class="w-5 h-5 rounded bg-accent"></span>
-                  <span class="w-5 h-5 rounded bg-base-300"></span>
+    <!-- ---------------- Ejercicios ---------------- -->
+    <template x-if="view === 'ejercicios'">
+      <div class="page">
+        <section class="page-head"><p class="micro muted">Catálogo</p><h1 class="h1">Ejercicios</h1></section>
+        <div class="ex-layout">
+          <div class="card stack">
+            <h2 class="h2">Nuevo ejercicio</h2>
+            <input class="input" x-model="newEx.nombre" placeholder="Nombre">
+            <input class="input" x-model="newEx.grupo_muscular" placeholder="Grupo muscular">
+            <select class="input" x-model="newEx.equipo">
+              <option value="maquina">Máquina</option><option value="barra">Barra</option>
+              <option value="mancuerna">Mancuerna</option><option value="polea">Polea</option>
+              <option value="peso_corporal">Peso corporal</option><option value="otro">Otro</option>
+            </select>
+            <div class="row">
+              <span class="grow">Carga la rodilla</span>
+              <button class="switch" :class="newEx.carga_rodilla && 'on'" @click="newEx.carga_rodilla = !newEx.carga_rodilla" aria-label="Carga la rodilla"></button>
+            </div>
+            <button class="btn btn-red btn-block" @click="addExercise()">Agregar</button>
+          </div>
+          <div class="ex-groups">
+            <template x-for="g in exerciseGroups()" :key="g.grupo">
+              <section>
+                <p class="micro muted" style="margin-bottom:8px" x-text="g.grupo"></p>
+                <div class="card" style="padding:4px 20px">
+                  <template x-for="e in g.items" :key="e.id">
+                    <div class="list-row">
+                      <span class="grow" :style="!e.activo && 'opacity:.45; text-decoration:line-through'" x-text="e.nombre"></span>
+                      <span class="tag" x-show="e.carga_rodilla"><span class="dot"></span>Rodilla</span>
+                      <button class="switch" :class="e.activo && 'on'" @click="toggleExercise(e)" :aria-label="'Activo: ' + e.nombre"></button>
+                    </div>
+                  </template>
                 </div>
-              </button>
+              </section>
             </template>
           </div>
-          <p class="text-sm opacity-70">Sesión iniciada como <span x-text="user?.email"></span></p>
-          <button class="btn w-full" @click="logout()">Cerrar sesión</button>
-          <button class="btn btn-ghost w-full" @click="view = 'config'">Cambiar configuración de Supabase</button>
-        </section>
-      </template>
-    </main>
-    </div>
+        </div>
+        <div style="height:24px"></div>
+      </div>
+    </template>
 
-    <!-- Navegación inferior (celular y tablet) -->
-    <nav class="btm-nav btm-nav-sm z-30 lg:hidden" style="padding-bottom: env(safe-area-inset-bottom)">
-      <template x-for="n in navItems" :key="n.id">
-        <button :class="view === n.id && 'active'" @click="go(n.id)" x-text="n.label"></button>
+    <!-- ---------------- Ajustes ---------------- -->
+    <template x-if="view === 'ajustes'">
+      <div class="page">
+        <div class="narrow">
+          <section class="page-head"><p class="micro muted">Cuenta</p><h1 class="h1">Ajustes</h1></section>
+          <div class="card stack">
+            <div>
+              <label class="label">Apariencia</label>
+              <div class="seg">
+                <button :class="mode === 'light' && 'on'" @click="setMode('light')">Claro</button>
+                <button :class="mode === 'dark' && 'on'" @click="setMode('dark')">Oscuro</button>
+              </div>
+            </div>
+            <p class="small muted">Sesión iniciada como <span x-text="user?.email"></span></p>
+            <button class="btn btn-ghost btn-block" @click="logout()">Cerrar sesión</button>
+            <button class="btn btn-quiet btn-sm btn-block" @click="view = 'config'">Cambiar configuración de Supabase</button>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <!-- Barra inferior (celular) -->
+    <nav class="tabbar">
+      <template x-for="n in navItems.filter(n => n.tab)" :key="n.id">
+        <button :class="view === n.id && 'on'" @click="go(n.id)">
+          <svg viewBox="0 0 24 24" x-html="n.icon"></svg>
+          <span x-text="n.label"></span>
+        </button>
       </template>
     </nav>
 
-    <!-- Modal: elegir ejercicio (cambiar o agregar) -->
-    <dialog class="modal modal-bottom sm:modal-middle" :open="swap.open">
-      <div class="modal-box max-h-[85vh]">
-        <h3 class="font-bold text-lg" x-text="swap.index >= 0 ? 'Cambiar ejercicio' : 'Agregar ejercicio'"></h3>
-        <template x-if="swap.index >= 0">
-          <div class="flex gap-2 my-3">
-            <template x-for="(label, k) in motivos" :key="k">
-              <button class="btn btn-sm flex-1" :class="swap.motivo === k ? 'btn-primary' : 'btn-outline'" @click="swap.motivo = k" x-text="label"></button>
-            </template>
-          </div>
-        </template>
-        <template x-if="swap.index >= 0 && draft?.rutina_id">
-          <label class="label cursor-pointer justify-start gap-2">
-            <input type="checkbox" class="checkbox checkbox-sm checkbox-warning" x-model="swap.aplicar">
-            <span class="text-sm">Aplicar también a la rutina <b x-text="draft.rutina_nombre"></b> (para las próximas veces)</span>
-          </label>
-        </template>
-        <input class="input input-bordered w-full my-2" placeholder="Buscar…" x-model="swap.q">
-        <div class="space-y-1 overflow-y-auto max-h-[50vh]">
-          <template x-for="e in activeExercises().filter(e => e.nombre.toLowerCase().includes(swap.q.toLowerCase()))" :key="e.id">
-            <button class="btn btn-ghost btn-block justify-start font-normal" @click="pickExercise(e)">
-              <span x-text="e.nombre"></span>
-              <span class="opacity-50 text-xs" x-text="e.grupo_muscular"></span>
-            </button>
-          </template>
-        </div>
-        <div class="modal-action"><button class="btn" @click="swap.open = false">Cancelar</button></div>
+    <!-- Hoja: elegir ejercicio (cambiar o agregar) -->
+    <div class="sheet-bg" x-show="swap.open" x-transition.opacity x-cloak @click="swap.open = false"></div>
+    <div class="sheet" x-show="swap.open" x-transition.opacity x-cloak>
+      <div class="row">
+        <h3 class="h2 grow" x-text="swap.index >= 0 ? 'Cambiar ejercicio' : 'Agregar ejercicio'"></h3>
+        <button class="icon-btn" @click="swap.open = false" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
-      <div class="modal-backdrop" @click="swap.open = false"></div>
-    </dialog>
+      <template x-if="swap.index >= 0">
+        <div style="margin-top:12px">
+          <label class="label">Motivo</label>
+          <div class="seg">
+            <template x-for="(label, k) in motivos" :key="k"><button :class="swap.motivo === k && 'on'" @click="swap.motivo = k" x-text="label"></button></template>
+          </div>
+        </div>
+      </template>
+      <template x-if="swap.index >= 0 && draft?.rutina_id">
+        <div class="row" style="margin-top:12px">
+          <span class="grow small">Aplicar también a <b x-text="draft.rutina_nombre"></b> para las próximas veces</span>
+          <button class="switch" :class="swap.aplicar && 'on'" @click="swap.aplicar = !swap.aplicar" aria-label="Aplicar a la rutina"></button>
+        </div>
+      </template>
+      <input class="input" style="margin-top:12px" placeholder="Buscar…" x-model="swap.q">
+      <div class="scroll">
+        <template x-for="e in activeExercises().filter(e => e.nombre.toLowerCase().includes(swap.q.toLowerCase()))" :key="e.id">
+          <button class="pick" @click="pickExercise(e)"><span x-text="e.nombre"></span><span class="small faint" x-text="e.grupo_muscular"></span></button>
+        </template>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -422,10 +862,54 @@ const LS_DRAFT = 'entreno.draft';
 const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const uid = () => Math.random().toString(36).slice(2, 10);
-const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const isoLocal = (d) => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
+const today = () => isoLocal(new Date());
+const mondayOf = (d) => { const x = new Date(d); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return isoLocal(x); };
+
+// Íconos de navegación (24×24, trazo 1.5)
+const ICONS = {
+  home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  entrenar: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
+  history: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  rutinas: '<path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/>',
+  ejercicios: '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  ajustes: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  alimentacion: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3.5"/><path d="M2.5 4v5M2.5 9v11M21.5 4c-1.5 1-1.5 4 0 5v11"/>',
+  medidas: '<rect x="2" y="8" width="20" height="8" rx="1.5"/><path d="M6 8v3M10 8v4M14 8v3M18 8v4"/>',
+  progreso: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-7"/>',
+};
+
+// Ilustraciones de los módulos (200×130). Blanco sobre carbón, un detalle en rojo.
+const R = 'stroke="#df1c2f"';
+const ART = {
+  entrenar: `<path d="M34 65h132"/><rect x="44" y="35" width="12" height="60" rx="3"/><rect x="60" y="43" width="10" height="44" rx="3"/>
+    <rect x="144" y="35" width="12" height="60" rx="3" ${R}/><rect x="130" y="43" width="10" height="44" rx="3" ${R}/>
+    <path d="M24 58v14M176 58v14"/><path d="M84 108h32" opacity=".4"/>`,
+  history: (() => {
+    let s = '<rect x="46" y="20" width="108" height="92" rx="8"/><path d="M46 40h108M72 12v14M128 12v14"/>';
+    const on = [2, 4, 7, 9, 11, 14, 16, 18];
+    for (let i = 0; i < 20; i++) {
+      const x = 56 + (i % 5) * 19, y = 50 + Math.floor(i / 5) * 15;
+      s += `<rect x="${x}" y="${y}" width="12" height="9" rx="2" ${i === 18 ? R + ' style="fill:#df1c2f"' : on.includes(i) ? 'style="fill:#fff"' : ''}/>`;
+    }
+    return s;
+  })(),
+  rutinas: `<rect x="50" y="22" width="100" height="22" rx="6"/><rect x="50" y="54" width="100" height="22" rx="6"/><rect x="50" y="86" width="100" height="22" rx="6" ${R}/>
+    <path d="M60 33h40M60 65h56M60 97h32"/><path d="m130 30 5 5 8-9M130 62l5 5 8-9" />`,
+  ejercicios: `<path d="M82 46a18 18 0 1 1 36 0"/><path d="M74 50h52l9 42a10 10 0 0 1-10 12H75a10 10 0 0 1-10-12z"/><circle cx="100" cy="78" r="10" ${R}/>
+    <path d="M30 104h140" opacity=".4"/>`,
+  ajustes: `<path d="M44 38h112M44 65h112M44 92h112"/>
+    <circle cx="80" cy="38" r="8" style="fill:var(--art-bg)"/><circle cx="128" cy="65" r="8" style="fill:var(--art-bg)" ${R}/><circle cx="64" cy="92" r="8" style="fill:var(--art-bg)"/>`,
+  alimentacion: `<circle cx="100" cy="65" r="36"/><circle cx="100" cy="65" r="22" ${R}/><path d="M42 30v18a6 6 0 0 0 12 0V30M48 54v50"/><path d="M158 30c-8 6-8 22 0 28v46"/>`,
+  medidas: `<rect x="26" y="50" width="148" height="34" rx="6"/><path d="M42 50v12M58 50v8M74 50v12M90 50v8M106 50v12M122 50v8M138 50v12M154 50v8"/>
+    <path d="M100 96v14" ${R}/><circle cx="100" cy="30" r="10" ${R}/>`,
+  progreso: `<path d="M36 22v86h132"/><path d="m48 92 26-22 22 12 26-30 30-20" /><circle cx="152" cy="32" r="6" ${R} style="fill:#df1c2f"/>
+    <path d="M48 108v-6M74 108v-6M96 108v-6M122 108v-6M152 108v-6" opacity=".4"/>`,
+};
 
 function app() {
   return {
+    ICONS,
     sb: null, user: null, view: 'login', busy: false,
     cfg: lsGet(LS_CFG) || { url: '', key: '' },
     login: { email: '', password: '' },
@@ -436,32 +920,35 @@ function app() {
     newEx: { nombre: '', grupo_muscular: '', equipo: 'maquina', carga_rodilla: false },
     swap: { open: false, index: -1, motivo: 'ocupada', q: '', aplicar: false },
     motivos: { ocupada: 'Ocupada', molestia: 'Molestia', otro: 'Otro' },
-    theme: lsGet('entreno.theme') || 'night',
-    sidebarOpen: lsGet('entreno.sidebar') ?? true,
+    modos: [['total', 'Total'], ['por_lado', 'Por lado'], ['por_brazo', 'Por brazo']],
+    mode: lsGet('entreno.modo') || 'light',
+    now: Date.now(), restStart: null,
     navItems: [
-      { id: 'home', label: 'Inicio' }, { id: 'history', label: 'Historial' },
-      { id: 'rutinas', label: 'Rutinas' }, { id: 'ejercicios', label: 'Ejercicios' },
-      { id: 'ajustes', label: 'Ajustes' },
+      { id: 'home', label: 'Inicio', icon: ICONS.home, tab: true },
+      { id: 'entrenar', label: 'Entrenar', icon: ICONS.entrenar, tab: true },
+      { id: 'history', label: 'Historial', icon: ICONS.history, tab: true },
+      { id: 'rutinas', label: 'Rutinas', icon: ICONS.rutinas, tab: true },
+      { id: 'ejercicios', label: 'Ejercicios', icon: ICONS.ejercicios, tab: true },
+      { id: 'ajustes', label: 'Ajustes', icon: ICONS.ajustes },
     ],
-    toggleSidebar() { this.sidebarOpen = !this.sidebarOpen; lsSet('entreno.sidebar', this.sidebarOpen); },
-    themes: [
-      { id: 'night',    nombre: 'Night',    desc: 'Azul (actual)' },
-      { id: 'black',    nombre: 'Black',    desc: 'Negro puro, minimalista' },
-      { id: 'dark',     nombre: 'Dark',     desc: 'Gris oscuro, violeta' },
-      { id: 'business', nombre: 'Business', desc: 'Gris sobrio, serio' },
-      { id: 'forest',   nombre: 'Forest',   desc: 'Negro con verde' },
-      { id: 'dim',      nombre: 'Dim',      desc: 'Gris suave, menos contraste' },
-      { id: 'sunset',   nombre: 'Sunset',   desc: 'Oscuro con naranja' },
-      { id: 'dracula',  nombre: 'Dracula',  desc: 'Violeta y rosa' },
-      { id: 'coffee',   nombre: 'Coffee',   desc: 'Marrón cálido' },
-      { id: 'luxury',   nombre: 'Luxury',   desc: 'Negro con dorado' },
+    // Módulos del inicio. Los "pronto" son la segunda etapa de la spec:
+    // al implementarlos, se saca el flag y se agrega su vista.
+    modules: [
+      { id: 'entrenar', titulo: 'Entrenar', art: ART.entrenar, icon: ICONS.entrenar },
+      { id: 'history', titulo: 'Historial', art: ART.history, icon: ICONS.history },
+      { id: 'rutinas', titulo: 'Rutinas', art: ART.rutinas, icon: ICONS.rutinas },
+      { id: 'ejercicios', titulo: 'Ejercicios', art: ART.ejercicios, icon: ICONS.ejercicios },
+      { id: 'progreso', titulo: 'Progreso', art: ART.progreso, icon: ICONS.progreso, pronto: true, desc: 'Gráficos por ejercicio' },
+      { id: 'medidas', titulo: 'Medidas', art: ART.medidas, icon: ICONS.medidas, pronto: true, desc: 'Peso y cintura' },
+      { id: 'alimentacion', titulo: 'Alimentación', art: ART.alimentacion, icon: ICONS.alimentacion, pronto: true, desc: 'Comidas del día' },
+      { id: 'ajustes', titulo: 'Ajustes', art: ART.ajustes, icon: ICONS.ajustes },
     ],
-    setTheme(id) { this.theme = id; document.documentElement.dataset.theme = id; lsSet('entreno.theme', id); },
-    titles: { home: 'Entreno', session: 'Sesión', history: 'Historial', rutinas: 'Rutinas', ejercicios: 'Ejercicios', ajustes: 'Ajustes' },
+    setMode(m) { this.mode = m; document.documentElement.dataset.mode = m; lsSet('entreno.modo', m); },
 
     // ---------- Arranque ----------
     async init() {
-      document.documentElement.dataset.theme = this.theme;
+      document.documentElement.dataset.mode = this.mode;
+      if (!this._tick) this._tick = setInterval(() => { this.now = Date.now(); }, 1000);
       this.cfg.url = (this.cfg.url || '').trim().replace(/\/+(rest|auth)\/v1\/?.*$/, '').replace(/\/+$/, '');
       this.cfg.key = (this.cfg.key || '').trim();
       lsSet(LS_CFG, this.cfg);
@@ -475,13 +962,13 @@ function app() {
       if (this.user) await this.afterLogin(); else this.view = 'login';
     },
     saveConfig() {
-      // Acepta también la URL de la API (…/rest/v1/) y la deja como Project URL
       this.cfg.url = this.cfg.url.trim().replace(/\/+(rest|auth)\/v1\/?.*$/, '').replace(/\/+$/, '');
       this.cfg.key = this.cfg.key.trim();
       lsSet(LS_CFG, this.cfg);
       this.init();
     },
     async doLogin() {
+      if (!this.sb) return this.notify('Falta configurar Supabase', 'error');
       this.busy = true;
       const { data, error } = await this.sb.auth.signInWithPassword({ email: this.login.email.trim(), password: this.login.password });
       this.busy = false;
@@ -494,7 +981,8 @@ function app() {
       await Promise.all([this.loadCatalog(), this.loadHistory()]);
     },
     async logout() { await this.sb.auth.signOut(); this.user = null; this.view = 'login'; },
-    go(v) { this.view = v; this.editRutina = null; if (v === 'history' || v === 'home') this.loadHistory(); },
+    go(v) { this.view = v; this.editRutina = null; this.scrollTop(); if (v === 'history' || v === 'home') this.loadHistory(); },
+    scrollTop() { window.scrollTo({ top: 0 }); },
 
     // ---------- Datos ----------
     async loadCatalog() {
@@ -507,29 +995,88 @@ function app() {
     },
     async loadHistory() {
       const { data, error } = await this.sb.from('sesiones')
-        .select('id, fecha, notas, rodilla_durante, rodilla_dia_siguiente, created_at, rutinas(nombre), sesion_ejercicios(id, orden, motivo_cambio, ejercicio:ejercicios!sesion_ejercicios_ejercicio_id_fkey(nombre), series(numero, reps, peso_kg, modo_peso))')
-        .order('fecha', { ascending: false }).order('created_at', { ascending: false }).limit(40);
+        .select('id, fecha, rutina_id, notas, rodilla_durante, rodilla_dia_siguiente, created_at, rutinas(nombre), sesion_ejercicios(id, orden, motivo_cambio, ejercicio:ejercicios!sesion_ejercicios_ejercicio_id_fkey(nombre), series(numero, reps, peso_kg, modo_peso))')
+        .order('fecha', { ascending: false }).order('created_at', { ascending: false }).limit(60);
       if (error) return this.notify('Error cargando historial: ' + error.message, 'error');
       this.history = data;
       this.pendingKnee = data.find(s => s.rodilla_dia_siguiente === null && s.fecha < today() && s.fecha >= this.daysAgo(3)) || null;
     },
-    daysAgo(n) { const d = new Date(); d.setDate(d.getDate() - n); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); },
+    daysAgo(n) { const d = new Date(); d.setDate(d.getDate() - n); return isoLocal(d); },
     async saveNextDayKnee(v) {
       const { error } = await this.sb.from('sesiones').update({ rodilla_dia_siguiente: v }).eq('id', this.pendingKnee.id);
       if (error) return this.notify(error.message, 'error');
       this.notify('Guardado'); this.loadHistory();
     },
 
+    // ---------- Inicio ----------
+    greeting() { const h = new Date(this.now).getHours(); return h < 12 ? 'Buen día' : h < 20 ? 'Buenas tardes' : 'Buenas noches'; },
+    longDate() { return new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }); },
+    heroLine() {
+      if (this.draft) return 'Tenés una sesión a medias. Seguís donde la dejaste.';
+      const n = this.weekCount();
+      if (this.history.some(s => s.fecha === today())) return 'Hoy ya entrenaste. Buen trabajo.';
+      if (!n) return 'Arrancá la semana: elegí una rutina y empezá.';
+      return `Llevás ${n} ${n === 1 ? 'sesión' : 'sesiones'} esta semana. Última: ${this.relDays(this.history[0].fecha).toLowerCase()}.`;
+    },
+    weekDays() {
+      const mon = new Date(mondayOf(new Date()) + 'T12:00'), hoy = today();
+      return Array.from({ length: 7 }, (_, i) => {
+        const x = new Date(mon); x.setDate(mon.getDate() + i);
+        const iso = isoLocal(x);
+        return { iso, hoy: iso === hoy, futuro: iso > hoy };
+      });
+    },
+    agenda() {
+      return this.weekDays().map((d, i) => {
+        const items = this.history.filter(s => s.fecha === d.iso).map(s => s.rutinas?.nombre || 'Sesión libre');
+        let texto = items.join(' · ');
+        if (!texto) texto = d.hoy ? (this.draft ? 'En curso: ' + (this.draft.rutina_nombre || 'libre') : 'Hoy') : d.futuro ? '—' : 'Descanso';
+        return { ...d, items, texto, num: Number(d.iso.slice(8)), dia: ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'][i] };
+      });
+    },
+    weekCount() { const w = this.weekDays().map(d => d.iso); return new Set(this.history.filter(s => w.includes(s.fecha)).map(s => s.fecha)).size; },
+    monthCount() { const m = today().slice(0, 7); return this.history.filter(s => s.fecha.startsWith(m)).length; },
+    streak() {
+      // Semanas seguidas con al menos una sesión (si esta semana todavía no hay, cuenta desde la anterior)
+      const weeks = new Set(this.history.map(s => mondayOf(new Date(s.fecha + 'T12:00'))));
+      const d = new Date(mondayOf(new Date()) + 'T12:00');
+      if (!weeks.has(isoLocal(d))) d.setDate(d.getDate() - 7);
+      let n = 0;
+      while (weeks.has(isoLocal(d))) { n++; d.setDate(d.getDate() - 7); }
+      return n;
+    },
+    kneeAvg() {
+      const v = this.history.map(s => s.rodilla_durante).filter(x => x != null).slice(0, 5);
+      return v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1) : '—';
+    },
+    moduleMeta(m) {
+      if (m.desc) return m.desc;
+      const act = this.rutinas.filter(r => r.activa).length;
+      return {
+        entrenar: this.draft ? 'Sesión en curso · ' + this.elapsed() : act + ' rutinas listas',
+        history: this.history.length + ' sesiones registradas',
+        rutinas: this.rutinas.length + ' plantillas',
+        ejercicios: this.ejercicios.filter(e => e.activo).length + ' en el catálogo',
+        ajustes: 'Apariencia y cuenta',
+      }[m.id] || '';
+    },
+    relDays(fecha) {
+      const n = Math.round((Date.parse(today()) - Date.parse(fecha)) / 864e5);
+      return n <= 0 ? 'Hoy' : n === 1 ? 'Ayer' : `Hace ${n} días`;
+    },
+    sinceText(r) { const s = this.history.find(h => h.rutina_id === r.id); return s ? this.relDays(s.fecha).toLowerCase() : 'sin registros'; },
+
     // ---------- Sesión ----------
     async startSession(r) {
       if (this.draft && !confirm('Ya hay una sesión en curso. ¿Descartarla y empezar otra?')) return;
       const base = r ? [...(r.rutina_ejercicios || [])].sort((a, b) => a.orden - b.orden) : [];
       this.draft = {
-        rutina_id: r?.id || null, rutina_nombre: r?.nombre || null, fecha: today(),
+        rutina_id: r?.id || null, rutina_nombre: r?.nombre || null, fecha: today(), inicio: Date.now(),
         rodilla_durante: null, notas: '',
         items: base.map(re => this.newItem(re.ejercicio_id, re.series_default, re.reps_default)),
       };
-      this.persistDraft(); this.view = 'session';
+      this.restStart = null;
+      this.persistDraft(); this.view = 'session'; this.scrollTop();
       this.draft.items.forEach(it => this.loadUltima(it));
     },
     newItem(ejercicio_id, nSeries = 3, reps = 10) {
@@ -552,12 +1099,8 @@ function app() {
       }
       this.persistDraft();
     },
-    ultimaText(it) {
-      if (it.ultima === null) return 'Buscando la última vez…';
-      if (!it.ultima.length) return 'Primera vez con este ejercicio';
-      const u = it.ultima, unit = this.unit(u[0].modo_peso);
-      return 'Última vez (' + this.fmtDate(u[0].fecha) + '): ' + u.map(s => `${s.reps}×${Number(s.peso_kg)}`).join(', ') + ' ' + unit;
-    },
+    toggleSerie(se) { se.hecha = !se.hecha; if (se.hecha) this.restStart = Date.now(); this.persistDraft(); },
+    isComplete(it) { return it.series.length > 0 && it.series.every(s => s.hecha); },
     addSerie(it) {
       const last = it.series[it.series.length - 1];
       it.series.push({ reps: last?.reps ?? it.reps_default, peso_kg: last?.peso_kg ?? null, hecha: false });
@@ -590,10 +1133,18 @@ function app() {
       this.swap.open = false; this.persistDraft();
     },
     doneSeries() { return this.draft ? this.draft.items.reduce((n, it) => n + it.series.filter(s => s.hecha).length, 0) : 0; },
+    totalSeries() { return this.draft ? this.draft.items.reduce((n, it) => n + it.series.length, 0) : 0; },
+    elapsed() { return this.draft?.inicio ? this.fmtDur(this.now - this.draft.inicio) : ''; },
     persistDraft() { lsSet(LS_DRAFT, this.draft); },
     discardSession() {
       if (!confirm('¿Descartar la sesión? Se pierde lo cargado.')) return;
-      this.draft = null; lsSet(LS_DRAFT, null); this.view = 'home';
+      this.closeDraft();
+    },
+    // Primero se sale de la vista de sesión y después se borra el borrador,
+    // así la plantilla de la sesión nunca se evalúa con draft en null.
+    closeDraft() {
+      lsSet(LS_DRAFT, null); this.restStart = null; this.go('home');
+      this.$nextTick(() => { this.draft = null; });
     },
     async finishSession() {
       const items = this.draft.items.map(it => ({ ...it, done: it.series.filter(s => s.hecha && s.reps > 0) })).filter(it => it.done.length);
@@ -617,8 +1168,7 @@ function app() {
         })));
         const { error: e3 } = await this.sb.from('series').insert(rows);
         if (e3) throw e3;
-        this.draft = null; lsSet(LS_DRAFT, null);
-        this.notify('Sesión guardada 💪'); this.view = 'home'; this.loadHistory();
+        this.notify('Sesión guardada 💪'); this.closeDraft();
       } catch (e) {
         this.notify('No se pudo guardar (la sesión sigue en el teléfono): ' + e.message, 'error');
       } finally { this.busy = false; }
@@ -630,6 +1180,23 @@ function app() {
       this.loadHistory();
     },
 
+    // ---------- Historial ----------
+    historyByMonth() {
+      const groups = [];
+      this.history.forEach(s => {
+        const key = s.fecha.slice(0, 7);
+        let g = groups.find(x => x.key === key);
+        if (!g) {
+          const [y, m] = key.split('-').map(Number);
+          g = { key, label: new Date(y, m - 1, 1).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' }), items: [] };
+          groups.push(g);
+        }
+        g.items.push(s);
+      });
+      return groups;
+    },
+    weekdayShort(f) { return new Date(f + 'T12:00').toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', ''); },
+
     // ---------- Rutinas ----------
     openRutina(r) {
       this.editRutina = r
@@ -637,6 +1204,7 @@ function app() {
             items: [...(r.rutina_ejercicios || [])].sort((a, b) => a.orden - b.orden)
               .map(re => ({ key: uid(), ejercicio_id: re.ejercicio_id, series_default: re.series_default, reps_default: re.reps_default })) }
         : { id: null, nombre: '', tipo: 'torso', activa: true, items: [] };
+      this.scrollTop();
     },
     addToRutina(id) { if (id) this.editRutina.items.push({ key: uid(), ejercicio_id: id, series_default: 4, reps_default: 10 }); },
     async saveRutina() {
@@ -693,14 +1261,20 @@ function app() {
     seriesText(series) {
       const s = [...(series || [])].sort((a, b) => a.numero - b.numero);
       if (!s.length) return '';
-      return s.map(x => `${x.reps}×${Number(x.peso_kg)}`).join(', ') + ' ' + this.unit(s[0].modo_peso);
+      return s.map(x => `${x.reps}×${Number(x.peso_kg)}`).join('  ') + '  ' + this.unit(s[0].modo_peso);
     },
     fmtDate(d) { if (!d) return ''; const [y, m, dd] = d.split('-'); return `${dd}/${m}/${y.slice(2)}`; },
-    kneeColor(n) { return n <= 2 ? 'btn-success' : n <= 4 ? 'btn-warning' : 'btn-error'; },
+    fmtDur(ms) {
+      const t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+      const p = (n) => String(n).padStart(2, '0');
+      return h ? `${h}:${p(m)}:${p(s)}` : `${m}:${p(s)}`;
+    },
+    kneeColor(n) { return n <= 2 ? 'k-ok' : n <= 4 ? 'k-warn' : 'k-bad'; },
     notify(msg, type = 'ok') { this.toast = { msg, type }; clearTimeout(this._t); this._t = setTimeout(() => this.toast.msg = '', 3500); },
   };
 }
 </script>
+<script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.14.1/dist/cdn.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
 </body>
 </html>

@@ -2,17 +2,18 @@
 
 App personal (un solo usuario) para registrar sesiones de gimnasio. MVP funcional.
 La spec completa y el modelo de datos están en el doc "Spec app de entrenamiento".
+La idea es que el proyecto sea acumulativo: más módulos con el tiempo (progreso, medidas, alimentación…).
 
 ## Stack (restricciones duras)
 
-- **Front:** un solo `index.html` con Alpine.js 3 + Tailwind (Play CDN) + daisyUI 4 + supabase-js v2, **todo por CDN**.
-- **Sin npm, sin build, sin bundler.** No proponer frameworks ni tooling que requiera compilar.
+- **Front:** un solo `index.html` con Alpine.js 3 (+ plugin collapse) y supabase-js v2 por CDN. CSS escrito a mano con tokens propios: **sin Tailwind ni daisyUI**.
+- **Sin npm, sin build, sin bundler.** No proponer frameworks ni tooling que requiera compilar. Si el archivo crece, partir en módulos JS con `import` nativo del navegador.
 - **Base de datos y auth:** Supabase (plan Free). Login con email/contraseña, registros cerrados.
-- **Hosting:** GitHub Pages (estático). Uso principal: celular, "Agregar a pantalla de inicio".
+- **Hosting:** GitHub Pages (estático). Uso en celular ("Agregar a pantalla de inicio") y en computadora.
 
 ## Archivos
 
-- `index.html` — toda la app: markup con vistas por `view` (`config`, `login`, `home`, `session`, `history`, `rutinas`, `ejercicios`, `ajustes`) y la función `app()` de Alpine al final.
+- `index.html` — toda la app: CSS (tokens + componentes), markup por vistas según `view` (`config`, `login`, `home`, `entrenar`, `session`, `history`, `rutinas`, `ejercicios`, `ajustes`) y la función `app()` de Alpine al final.
 - `schema.sql` — tablas, índices, grants, RLS y la función `ultima_vez`. Idempotente (`if not exists`, `drop policy if exists`).
 - `seed.sql` — catálogo de ejercicios y rutinas iniciales (Torso A/B, Pierna A/B, Brazos).
 - `README.md` — puesta en marcha y funcionamiento.
@@ -27,7 +28,21 @@ Rodilla: `sesiones.rodilla_durante` y `rodilla_dia_siguiente` (0–10). Ejercici
 
 - Todo en **español**: nombres de tablas, columnas, variables de dominio y textos de UI (voseo rioplatense).
 - **Seguridad:** cada tabla tiene `user_id default auth.uid()` + RLS `solo_propios`. Toda tabla nueva DEBE seguir el mismo patrón (columna, grant a `authenticated`, policy). Nunca usar la clave `service_role` en el front.
-- La config de Supabase (URL + clave pública) vive en `localStorage` (`entreno.cfg`), no en el código.
-- La sesión en curso se guarda en `localStorage` (`entreno.draft`) y solo sube a Supabase al tocar "Terminar y guardar". Solo se guardan las series marcadas como hechas.
+- `localStorage`: `entreno.cfg` (URL + clave pública de Supabase), `entreno.draft` (sesión en curso), `entreno.modo` (claro/oscuro).
+- La sesión en curso vive en `entreno.draft` y solo sube a Supabase al tocar "Terminar y guardar". Solo se guardan las series marcadas como hechas. Para cerrar la sesión usar `closeDraft()` (cambia de vista antes de poner `draft` en null).
 - Funciones de base de datos: `security invoker` para que respeten RLS.
 - Cambios de esquema: agregarlos a `schema.sql` de forma idempotente (re-ejecutable).
+- **Módulos nuevos:** están en el array `modules` de `app()`. Los pendientes tienen `pronto: true`; para implementar uno, sacarle el flag, sumar su vista y, si corresponde, su entrada en `navItems`.
+
+## Estética
+
+Basada en un MD de referencia (no usar el nombre de su marca en la app).
+
+- **Escenario oscuro (carbón `#181a1d`)** para lo que se hace: login, hero del inicio, encabezado y cierre de la sesión, barras de navegación. **Lienzo claro (`#f7f7f7`)** con tarjetas blancas para lo que se consulta.
+- **Un solo acento cromático: rojo `#df1c2f`**, reservado para acciones principales. Verde y ámbar solo para la escala de rodilla.
+- Sin sombras: la profundidad la dan las superficies y bordes finos (`#e4e6e7`).
+- Fuente Inter. Títulos grandes en peso 300; nada de negrita en títulos.
+- Radios: tarjetas 24px, botones 28px, inputs y botones cuadrados 6px.
+- Ilustraciones de los módulos: SVG de línea (trazo 1.5) inline, blanco sobre carbón con un detalle rojo. Sin fotos.
+- Responsive: celular con barra superior + barra inferior; desde 1024px, barra lateral oscura y sesión en dos columnas.
+- Modo oscuro vía `data-mode="dark"` en `<html>`, redefiniendo los tokens.
