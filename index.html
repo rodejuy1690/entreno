@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="es" data-theme="night">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <title>Entreno</title>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    [x-cloak] { display: none !important; }
+    body { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+    @media (min-width: 1024px) { body { padding-bottom: 1.5rem; } }
+    input[type=number] { -moz-appearance: textfield; }
+    input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  </style>
+</head>
+<body class="min-h-screen bg-base-200" x-data="app()" x-init="init()">
+
+<!-- ============ Aviso flotante ============ -->
+<div class="toast toast-top toast-center z-50" x-show="toast.msg" x-cloak>
+  <div class="alert" :class="toast.type === 'error' ? 'alert-error' : 'alert-success'">
+    <span x-text="toast.msg"></span>
+  </div>
+</div>
+
+<!-- ============ Configuración inicial ============ -->
+<template x-if="view === 'config'">
+  <main class="max-w-md mx-auto p-4 space-y-4">
+    <h1 class="text-2xl font-bold mt-6">Configurar Supabase</h1>
+    <p class="text-sm opacity-70">Lo encontrás en Supabase › Project Settings › API. Se guarda solo en este navegador.</p>
+    <label class="form-control">
+      <span class="label-text mb-1">Project URL</span>
+      <input class="input input-bordered" x-model="cfg.url" placeholder="https://xxxx.supabase.co">
+    </label>
+    <label class="form-control">
+      <span class="label-text mb-1">Clave pública (anon / publishable)</span>
+      <input class="input input-bordered" x-model="cfg.key" placeholder="eyJ... o sb_publishable_...">
+    </label>
+    <button class="btn btn-primary w-full" @click="saveConfig()">Guardar</button>
+  </main>
+</template>
+
+<!-- ============ Login ============ -->
+<template x-if="view === 'login'">
+  <main class="max-w-md mx-auto p-4 space-y-4">
+    <h1 class="text-3xl font-bold mt-10">Entreno</h1>
+    <input class="input input-bordered w-full" type="email" x-model="login.email" placeholder="Email" autocomplete="username">
+    <input class="input input-bordered w-full" type="password" x-model="login.password" placeholder="Contraseña" autocomplete="current-password" @keydown.enter="doLogin()">
+    <button class="btn btn-primary w-full" :disabled="busy" @click="doLogin()">
+      <span x-show="busy" class="loading loading-spinner"></span> Entrar
+    </button>
+    <button class="btn btn-ghost btn-sm w-full" @click="view = 'config'">Cambiar configuración</button>
+  </main>
+</template>
+
+<!-- ============ App ============ -->
+<template x-if="user && !['config','login'].includes(view)">
+  <div>
+    <header class="navbar bg-base-100 sticky top-0 z-30 shadow h-16">
+      <button class="btn btn-ghost btn-square hidden lg:inline-flex" @click="toggleSidebar()" aria-label="Menú">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <div class="flex-1 px-2 font-bold text-lg" x-text="titles[view] || 'Entreno'"></div>
+      <template x-if="draft && view !== 'session'">
+        <button class="btn btn-sm btn-primary" @click="view = 'session'">Sesión en curso</button>
+      </template>
+      <template x-if="draft && view === 'session'">
+        <button class="btn btn-sm btn-primary" @click="document.getElementById('fin-sesion')?.scrollIntoView({ behavior: 'smooth' })">Terminar ↓</button>
+      </template>
+    </header>
+
+    <!-- Menú lateral (solo escritorio) -->
+    <aside x-show="sidebarOpen" class="hidden lg:block fixed top-16 left-0 bottom-0 w-56 bg-base-100 border-r border-base-300 z-20 p-3">
+      <ul class="menu gap-1 p-0">
+        <template x-for="n in navItems" :key="n.id">
+          <li><a :class="view === n.id && 'active'" @click="go(n.id)" x-text="n.label"></a></li>
+        </template>
+      </ul>
+    </aside>
+
+    <div class="transition-[padding]" :class="sidebarOpen && 'lg:pl-56'">
+    <main class="max-w-xl mx-auto p-3 space-y-4">
+
+      <!-- ---------- Inicio ---------- -->
+      <template x-if="view === 'home'">
+        <section class="space-y-4">
+
+          <!-- Rodilla del día siguiente pendiente -->
+          <template x-if="pendingKnee">
+            <div class="card bg-base-100 shadow">
+              <div class="card-body p-4">
+                <h2 class="font-semibold">¿Cómo amaneció la rodilla?</h2>
+                <p class="text-sm opacity-70">Después de <span x-text="pendingKnee.rutinas?.nombre || 'la sesión'"></span> del <span x-text="fmtDate(pendingKnee.fecha)"></span>. Molestia de 0 a 10.</p>
+                <div class="flex flex-wrap gap-1 mt-2">
+                  <template x-for="n in 11" :key="n">
+                    <button class="btn btn-sm btn-square" :class="kneeColor(n-1)" @click="saveNextDayKnee(n-1)" x-text="n-1"></button>
+                  </template>
+                </div>
+              </div>
+            </div>
+          </template>
+
+          <div class="card bg-base-100 shadow">
+            <div class="card-body p-4">
+              <h2 class="card-title">Empezar entrenamiento</h2>
+              <div class="grid grid-cols-2 gap-2 mt-2">
+                <template x-for="r in rutinas.filter(r => r.activa)" :key="r.id">
+                  <button class="btn btn-lg h-auto py-4 flex-col" @click="startSession(r)">
+                    <span x-text="r.nombre"></span>
+                    <span class="text-xs font-normal opacity-60" x-text="r.tipo"></span>
+                  </button>
+                </template>
+                <button class="btn btn-lg btn-outline h-auto py-4" @click="startSession(null)">Sesión libre</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card bg-base-100 shadow">
+            <div class="card-body p-4">
+              <h2 class="card-title">Últimas sesiones</h2>
+              <template x-if="!history.length"><p class="opacity-60 text-sm">Todavía no hay sesiones.</p></template>
+              <template x-for="s in history.slice(0, 5)" :key="s.id">
+                <div class="flex justify-between py-2 border-b border-base-300 last:border-0">
+                  <span x-text="s.rutinas?.nombre || 'Libre'"></span>
+                  <span class="opacity-60 text-sm" x-text="fmtDate(s.fecha)"></span>
+                </div>
+              </template>
+            </div>
+          </div>
+        </section>
+      </template>
+
+      <!-- ---------- Sesión en curso ---------- -->
+      <template x-if="view === 'session' && draft">
+        <section class="space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-xl font-bold" x-text="draft.rutina_nombre || 'Sesión libre'"></div>
+              <div class="text-sm opacity-60" x-text="fmtDate(draft.fecha)"></div>
+            </div>
+            <div class="text-right text-sm opacity-70"><span x-text="doneSeries()"></span> series hechas</div>
+          </div>
+
+          <template x-for="(it, i) in draft.items" :key="it.key">
+            <div class="card bg-base-100 shadow">
+              <div class="card-body p-3 gap-2">
+                <div class="flex items-start gap-2">
+                  <div class="flex-1">
+                    <div class="font-semibold text-lg leading-tight" x-text="it.nombre"></div>
+                    <template x-if="it.reemplaza_nombre">
+                      <div class="text-xs text-warning">En lugar de <span x-text="it.reemplaza_nombre"></span> (<span x-text="motivos[it.motivo_cambio]"></span>)</div>
+                    </template>
+                    <div class="text-xs opacity-60 mt-1" x-html="ultimaText(it)"></div>
+                  </div>
+                  <button class="btn btn-sm btn-outline btn-warning" @click="openSwap(i)">⇄ Cambiar</button>
+                  <div class="dropdown dropdown-end">
+                    <button tabindex="0" class="btn btn-ghost btn-sm btn-square">⋮</button>
+                    <ul tabindex="0" class="dropdown-content menu bg-base-200 rounded-box z-20 w-44 p-2 shadow">
+                      <li><a @click="moveItem(i, -1)">Subir</a></li>
+                      <li><a @click="moveItem(i, 1)">Bajar</a></li>
+                      <li><a class="text-error" @click="removeItem(i)">Quitar</a></li>
+                    </ul>
+                  </div>
+                </div>
+
+                <!-- Series -->
+                <div class="grid grid-cols-[1.5rem_1fr_1fr_2.75rem] gap-2 items-center text-xs opacity-60 px-1">
+                  <span>#</span><span>Reps</span><span>Peso</span><span></span>
+                </div>
+                <template x-for="(se, j) in it.series" :key="j">
+                  <div class="grid grid-cols-[1.5rem_1fr_1fr_2.75rem] gap-2 items-center" :class="se.hecha && 'opacity-60'">
+                    <span class="text-sm font-semibold text-center" x-text="j+1"></span>
+                    <input type="number" inputmode="numeric" class="input input-bordered input-sm text-center text-base" x-model.number="se.reps" @change="persistDraft()">
+                    <input type="number" inputmode="decimal" step="0.5" class="input input-bordered input-sm text-center text-base" x-model.number="se.peso_kg" @change="persistDraft()">
+                    <button class="btn btn-sm btn-square" :class="se.hecha ? 'btn-success' : 'btn-outline'" @click="se.hecha = !se.hecha; persistDraft()">✓</button>
+                  </div>
+                </template>
+
+                <div class="flex flex-wrap items-center gap-2 mt-1">
+                  <select class="select select-bordered select-xs" x-model="it.modo_peso" @change="persistDraft()">
+                    <option value="total">kg total</option>
+                    <option value="por_lado">kg por lado</option>
+                    <option value="por_brazo">kg por brazo</option>
+                  </select>
+                  <button class="btn btn-xs" @click="addSerie(it)">+ serie</button>
+                  <button class="btn btn-xs" :disabled="it.series.length <= 1" @click="it.series.pop(); persistDraft()">− serie</button>
+                </div>
+                <input class="input input-bordered input-sm" placeholder="Nota (opcional)" x-model="it.notas" @change="persistDraft()">
+              </div>
+            </div>
+          </template>
+
+          <button class="btn btn-outline w-full" @click="openSwap(-1)">+ Agregar ejercicio</button>
+
+          <div id="fin-sesion" class="card bg-base-100 shadow border border-primary/40">
+            <div class="card-body p-4 gap-3">
+              <h2 class="card-title">Terminar sesión</h2>
+              <h3 class="font-semibold text-sm">Rodilla durante la sesión (0 a 10)</h3>
+              <div class="flex flex-wrap gap-1">
+                <template x-for="n in 11" :key="n">
+                  <button class="btn btn-sm btn-square" :class="draft.rodilla_durante === n-1 ? kneeColor(n-1) : 'btn-ghost'" @click="draft.rodilla_durante = n-1; persistDraft()" x-text="n-1"></button>
+                </template>
+              </div>
+              <textarea class="textarea textarea-bordered" placeholder="Notas de la sesión" x-model="draft.notas" @change="persistDraft()"></textarea>
+              <button class="btn btn-primary w-full" :disabled="busy" @click="finishSession()">
+                <span x-show="busy" class="loading loading-spinner"></span> Terminar y guardar
+              </button>
+              <button class="btn btn-ghost btn-sm text-error" @click="discardSession()">Descartar sesión</button>
+            </div>
+          </div>
+        </section>
+      </template>
+
+      <!-- ---------- Historial ---------- -->
+      <template x-if="view === 'history'">
+        <section class="space-y-3">
+          <template x-if="!history.length"><p class="opacity-60">Todavía no hay sesiones.</p></template>
+          <template x-for="s in history" :key="s.id">
+            <div class="collapse collapse-arrow bg-base-100 shadow">
+              <input type="checkbox">
+              <div class="collapse-title">
+                <div class="font-semibold" x-text="s.rutinas?.nombre || 'Sesión libre'"></div>
+                <div class="text-xs opacity-60">
+                  <span x-text="fmtDate(s.fecha)"></span>
+                  <template x-if="s.rodilla_durante !== null"><span> · rodilla <span x-text="s.rodilla_durante"></span><template x-if="s.rodilla_dia_siguiente !== null"><span> → <span x-text="s.rodilla_dia_siguiente"></span></span></template></span></template>
+                </div>
+              </div>
+              <div class="collapse-content space-y-2 text-sm">
+                <template x-for="se in sortByOrden(s.sesion_ejercicios)" :key="se.id">
+                  <div>
+                    <div class="font-medium">
+                      <span x-text="se.ejercicio?.nombre"></span>
+                      <template x-if="se.motivo_cambio"><span class="text-warning text-xs"> (cambio: <span x-text="motivos[se.motivo_cambio]"></span>)</span></template>
+                    </div>
+                    <div class="opacity-70" x-text="seriesText(se.series)"></div>
+                  </div>
+                </template>
+                <template x-if="s.notas"><p class="italic opacity-70" x-text="s.notas"></p></template>
+                <button class="btn btn-xs btn-ghost text-error" @click="deleteSession(s)">Eliminar sesión</button>
+              </div>
+            </div>
+          </template>
+        </section>
+      </template>
+
+      <!-- ---------- Rutinas ---------- -->
+      <template x-if="view === 'rutinas'">
+        <section class="space-y-3">
+          <template x-if="!editRutina">
+            <div class="space-y-2">
+              <template x-for="r in rutinas" :key="r.id">
+                <div class="card bg-base-100 shadow">
+                  <div class="card-body p-4 flex-row items-center">
+                    <div class="flex-1">
+                      <div class="font-semibold" x-text="r.nombre"></div>
+                      <div class="text-xs opacity-60"><span x-text="r.tipo"></span><span x-show="!r.activa"> · oculta</span></div>
+                    </div>
+                    <button class="btn btn-sm" @click="openRutina(r)">Editar</button>
+                  </div>
+                </div>
+              </template>
+              <button class="btn btn-outline w-full" @click="openRutina(null)">+ Nueva rutina</button>
+            </div>
+          </template>
+
+          <template x-if="editRutina">
+            <div class="space-y-3">
+              <div class="card bg-base-100 shadow">
+                <div class="card-body p-4 gap-2">
+                  <input class="input input-bordered" x-model="editRutina.nombre" placeholder="Nombre (ej. Torso A)">
+                  <select class="select select-bordered" x-model="editRutina.tipo">
+                    <option value="torso">Torso</option><option value="pierna">Pierna</option>
+                    <option value="brazos">Brazos</option><option value="otro">Otro</option>
+                  </select>
+                  <label class="label cursor-pointer justify-start gap-2">
+                    <input type="checkbox" class="toggle toggle-sm" x-model="editRutina.activa"> <span>Visible en Inicio</span>
+                  </label>
+                </div>
+              </div>
+
+              <template x-for="(re, i) in editRutina.items" :key="re.key">
+                <div class="card bg-base-100 shadow">
+                  <div class="card-body p-3 gap-2">
+                    <div class="flex items-center gap-2">
+                      <span class="flex-1 font-medium" x-text="exName(re.ejercicio_id)"></span>
+                      <button class="btn btn-xs btn-ghost" @click="moveIn(editRutina.items, i, -1)">↑</button>
+                      <button class="btn btn-xs btn-ghost" @click="moveIn(editRutina.items, i, 1)">↓</button>
+                      <button class="btn btn-xs btn-ghost text-error" @click="editRutina.items.splice(i, 1)">✕</button>
+                    </div>
+                    <div class="flex items-center gap-2 text-sm">
+                      <input type="number" class="input input-bordered input-sm w-16 text-center" x-model.number="re.series_default"> series ×
+                      <input type="number" class="input input-bordered input-sm w-16 text-center" x-model.number="re.reps_default"> reps
+                    </div>
+                  </div>
+                </div>
+              </template>
+
+              <select class="select select-bordered w-full" @change="addToRutina($event.target.value); $event.target.value = ''">
+                <option value="">+ Agregar ejercicio…</option>
+                <template x-for="e in activeExercises()" :key="e.id"><option :value="e.id" x-text="e.nombre"></option></template>
+              </select>
+
+              <div class="flex gap-2">
+                <button class="btn flex-1" @click="editRutina = null">Cancelar</button>
+                <button class="btn btn-primary flex-1" :disabled="busy" @click="saveRutina()">Guardar rutina</button>
+              </div>
+            </div>
+          </template>
+        </section>
+      </template>
+
+      <!-- ---------- Ejercicios (catálogo) ---------- -->
+      <template x-if="view === 'ejercicios'">
+        <section class="space-y-3">
+          <div class="card bg-base-100 shadow">
+            <div class="card-body p-4 gap-2">
+              <h2 class="font-semibold">Nuevo ejercicio</h2>
+              <input class="input input-bordered" x-model="newEx.nombre" placeholder="Nombre">
+              <div class="flex gap-2">
+                <input class="input input-bordered flex-1" x-model="newEx.grupo_muscular" placeholder="Grupo muscular">
+                <select class="select select-bordered" x-model="newEx.equipo">
+                  <option value="maquina">Máquina</option><option value="barra">Barra</option>
+                  <option value="mancuerna">Mancuerna</option><option value="polea">Polea</option>
+                  <option value="peso_corporal">Peso corporal</option><option value="otro">Otro</option>
+                </select>
+              </div>
+              <label class="label cursor-pointer justify-start gap-2">
+                <input type="checkbox" class="checkbox checkbox-sm" x-model="newEx.carga_rodilla"> <span>Carga la rodilla</span>
+              </label>
+              <button class="btn btn-primary" @click="addExercise()">Agregar</button>
+            </div>
+          </div>
+          <template x-for="g in exerciseGroups()" :key="g.grupo">
+            <div class="card bg-base-100 shadow">
+              <div class="card-body p-4 gap-1">
+                <h3 class="font-semibold capitalize" x-text="g.grupo"></h3>
+                <template x-for="e in g.items" :key="e.id">
+                  <div class="flex items-center gap-2 py-1">
+                    <span class="flex-1" :class="!e.activo && 'line-through opacity-50'" x-text="e.nombre"></span>
+                    <span x-show="e.carga_rodilla" class="badge badge-warning badge-sm">rodilla</span>
+                    <input type="checkbox" class="toggle toggle-xs" :checked="e.activo" @change="toggleExercise(e)">
+                  </div>
+                </template>
+              </div>
+            </div>
+          </template>
+        </section>
+      </template>
+
+      <!-- ---------- Ajustes ---------- -->
+      <template x-if="view === 'ajustes'">
+        <section class="space-y-2">
+          <h2 class="font-semibold">Tema de colores</h2>
+          <div class="grid grid-cols-2 gap-2 pb-2">
+            <template x-for="t in themes" :key="t.id">
+              <button :data-theme="t.id" class="rounded-box border-2 p-3 text-left bg-base-100 text-base-content"
+                      :class="theme === t.id ? 'border-primary' : 'border-base-300'" @click="setTheme(t.id)">
+                <div class="font-semibold text-sm" x-text="t.nombre"></div>
+                <div class="text-xs opacity-60 mb-2" x-text="t.desc"></div>
+                <div class="flex gap-1">
+                  <span class="w-5 h-5 rounded bg-primary"></span>
+                  <span class="w-5 h-5 rounded bg-secondary"></span>
+                  <span class="w-5 h-5 rounded bg-accent"></span>
+                  <span class="w-5 h-5 rounded bg-base-300"></span>
+                </div>
+              </button>
+            </template>
+          </div>
+          <p class="text-sm opacity-70">Sesión iniciada como <span x-text="user?.email"></span></p>
+          <button class="btn w-full" @click="logout()">Cerrar sesión</button>
+          <button class="btn btn-ghost w-full" @click="view = 'config'">Cambiar configuración de Supabase</button>
+        </section>
+      </template>
+    </main>
+    </div>
+
+    <!-- Navegación inferior (celular y tablet) -->
+    <nav class="btm-nav btm-nav-sm z-30 lg:hidden" style="padding-bottom: env(safe-area-inset-bottom)">
+      <template x-for="n in navItems" :key="n.id">
+        <button :class="view === n.id && 'active'" @click="go(n.id)" x-text="n.label"></button>
+      </template>
+    </nav>
+
+    <!-- Modal: elegir ejercicio (cambiar o agregar) -->
+    <dialog class="modal modal-bottom sm:modal-middle" :open="swap.open">
+      <div class="modal-box max-h-[85vh]">
+        <h3 class="font-bold text-lg" x-text="swap.index >= 0 ? 'Cambiar ejercicio' : 'Agregar ejercicio'"></h3>
+        <template x-if="swap.index >= 0">
+          <div class="flex gap-2 my-3">
+            <template x-for="(label, k) in motivos" :key="k">
+              <button class="btn btn-sm flex-1" :class="swap.motivo === k ? 'btn-primary' : 'btn-outline'" @click="swap.motivo = k" x-text="label"></button>
+            </template>
+          </div>
+        </template>
+        <template x-if="swap.index >= 0 && draft?.rutina_id">
+          <label class="label cursor-pointer justify-start gap-2">
+            <input type="checkbox" class="checkbox checkbox-sm checkbox-warning" x-model="swap.aplicar">
+            <span class="text-sm">Aplicar también a la rutina <b x-text="draft.rutina_nombre"></b> (para las próximas veces)</span>
+          </label>
+        </template>
+        <input class="input input-bordered w-full my-2" placeholder="Buscar…" x-model="swap.q">
+        <div class="space-y-1 overflow-y-auto max-h-[50vh]">
+          <template x-for="e in activeExercises().filter(e => e.nombre.toLowerCase().includes(swap.q.toLowerCase()))" :key="e.id">
+            <button class="btn btn-ghost btn-block justify-start font-normal" @click="pickExercise(e)">
+              <span x-text="e.nombre"></span>
+              <span class="opacity-50 text-xs" x-text="e.grupo_muscular"></span>
+            </button>
+          </template>
+        </div>
+        <div class="modal-action"><button class="btn" @click="swap.open = false">Cancelar</button></div>
+      </div>
+      <div class="modal-backdrop" @click="swap.open = false"></div>
+    </dialog>
+  </div>
+</template>
+
+<script>
+const LS_CFG = 'entreno.cfg';
+const LS_DRAFT = 'entreno.draft';
+const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const uid = () => Math.random().toString(36).slice(2, 10);
+const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+
+function app() {
+  return {
+    sb: null, user: null, view: 'login', busy: false,
+    cfg: lsGet(LS_CFG) || { url: '', key: '' },
+    login: { email: '', password: '' },
+    toast: { msg: '', type: 'ok' },
+    ejercicios: [], rutinas: [], history: [], pendingKnee: null,
+    draft: lsGet(LS_DRAFT),
+    editRutina: null,
+    newEx: { nombre: '', grupo_muscular: '', equipo: 'maquina', carga_rodilla: false },
+    swap: { open: false, index: -1, motivo: 'ocupada', q: '', aplicar: false },
+    motivos: { ocupada: 'Ocupada', molestia: 'Molestia', otro: 'Otro' },
+    theme: lsGet('entreno.theme') || 'night',
+    sidebarOpen: lsGet('entreno.sidebar') ?? true,
+    navItems: [
+      { id: 'home', label: 'Inicio' }, { id: 'history', label: 'Historial' },
+      { id: 'rutinas', label: 'Rutinas' }, { id: 'ejercicios', label: 'Ejercicios' },
+      { id: 'ajustes', label: 'Ajustes' },
+    ],
+    toggleSidebar() { this.sidebarOpen = !this.sidebarOpen; lsSet('entreno.sidebar', this.sidebarOpen); },
+    themes: [
+      { id: 'night',    nombre: 'Night',    desc: 'Azul (actual)' },
+      { id: 'black',    nombre: 'Black',    desc: 'Negro puro, minimalista' },
+      { id: 'dark',     nombre: 'Dark',     desc: 'Gris oscuro, violeta' },
+      { id: 'business', nombre: 'Business', desc: 'Gris sobrio, serio' },
+      { id: 'forest',   nombre: 'Forest',   desc: 'Negro con verde' },
+      { id: 'dim',      nombre: 'Dim',      desc: 'Gris suave, menos contraste' },
+      { id: 'sunset',   nombre: 'Sunset',   desc: 'Oscuro con naranja' },
+      { id: 'dracula',  nombre: 'Dracula',  desc: 'Violeta y rosa' },
+      { id: 'coffee',   nombre: 'Coffee',   desc: 'Marrón cálido' },
+      { id: 'luxury',   nombre: 'Luxury',   desc: 'Negro con dorado' },
+    ],
+    setTheme(id) { this.theme = id; document.documentElement.dataset.theme = id; lsSet('entreno.theme', id); },
+    titles: { home: 'Entreno', session: 'Sesión', history: 'Historial', rutinas: 'Rutinas', ejercicios: 'Ejercicios', ajustes: 'Ajustes' },
+
+    // ---------- Arranque ----------
+    async init() {
+      document.documentElement.dataset.theme = this.theme;
+      this.cfg.url = (this.cfg.url || '').trim().replace(/\/+(rest|auth)\/v1\/?.*$/, '').replace(/\/+$/, '');
+      this.cfg.key = (this.cfg.key || '').trim();
+      lsSet(LS_CFG, this.cfg);
+      if (!this.cfg.url || !this.cfg.key) { this.view = 'config'; return; }
+      try {
+        this.sb = supabase.createClient(this.cfg.url, this.cfg.key);
+      } catch (e) { this.view = 'config'; this.notify('Configuración inválida', 'error'); return; }
+      const { data } = await this.sb.auth.getSession();
+      this.user = data.session?.user || null;
+      this.sb.auth.onAuthStateChange((_ev, session) => { this.user = session?.user || null; if (!this.user) this.view = 'login'; });
+      if (this.user) await this.afterLogin(); else this.view = 'login';
+    },
+    saveConfig() {
+      // Acepta también la URL de la API (…/rest/v1/) y la deja como Project URL
+      this.cfg.url = this.cfg.url.trim().replace(/\/+(rest|auth)\/v1\/?.*$/, '').replace(/\/+$/, '');
+      this.cfg.key = this.cfg.key.trim();
+      lsSet(LS_CFG, this.cfg);
+      this.init();
+    },
+    async doLogin() {
+      this.busy = true;
+      const { data, error } = await this.sb.auth.signInWithPassword({ email: this.login.email.trim(), password: this.login.password });
+      this.busy = false;
+      if (error) return this.notify('No se pudo entrar: ' + error.message, 'error');
+      this.user = data.user; this.login.password = '';
+      await this.afterLogin();
+    },
+    async afterLogin() {
+      this.view = this.draft ? 'session' : 'home';
+      await Promise.all([this.loadCatalog(), this.loadHistory()]);
+    },
+    async logout() { await this.sb.auth.signOut(); this.user = null; this.view = 'login'; },
+    go(v) { this.view = v; this.editRutina = null; if (v === 'history' || v === 'home') this.loadHistory(); },
+
+    // ---------- Datos ----------
+    async loadCatalog() {
+      const [ex, ru] = await Promise.all([
+        this.sb.from('ejercicios').select('*').order('nombre'),
+        this.sb.from('rutinas').select('*, rutina_ejercicios(*)').order('orden'),
+      ]);
+      if (ex.error || ru.error) return this.notify('Error cargando datos: ' + (ex.error || ru.error).message, 'error');
+      this.ejercicios = ex.data; this.rutinas = ru.data;
+    },
+    async loadHistory() {
+      const { data, error } = await this.sb.from('sesiones')
+        .select('id, fecha, notas, rodilla_durante, rodilla_dia_siguiente, created_at, rutinas(nombre), sesion_ejercicios(id, orden, motivo_cambio, ejercicio:ejercicios!sesion_ejercicios_ejercicio_id_fkey(nombre), series(numero, reps, peso_kg, modo_peso))')
+        .order('fecha', { ascending: false }).order('created_at', { ascending: false }).limit(40);
+      if (error) return this.notify('Error cargando historial: ' + error.message, 'error');
+      this.history = data;
+      this.pendingKnee = data.find(s => s.rodilla_dia_siguiente === null && s.fecha < today() && s.fecha >= this.daysAgo(3)) || null;
+    },
+    daysAgo(n) { const d = new Date(); d.setDate(d.getDate() - n); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); },
+    async saveNextDayKnee(v) {
+      const { error } = await this.sb.from('sesiones').update({ rodilla_dia_siguiente: v }).eq('id', this.pendingKnee.id);
+      if (error) return this.notify(error.message, 'error');
+      this.notify('Guardado'); this.loadHistory();
+    },
+
+    // ---------- Sesión ----------
+    async startSession(r) {
+      if (this.draft && !confirm('Ya hay una sesión en curso. ¿Descartarla y empezar otra?')) return;
+      const base = r ? [...(r.rutina_ejercicios || [])].sort((a, b) => a.orden - b.orden) : [];
+      this.draft = {
+        rutina_id: r?.id || null, rutina_nombre: r?.nombre || null, fecha: today(),
+        rodilla_durante: null, notas: '',
+        items: base.map(re => this.newItem(re.ejercicio_id, re.series_default, re.reps_default)),
+      };
+      this.persistDraft(); this.view = 'session';
+      this.draft.items.forEach(it => this.loadUltima(it));
+    },
+    newItem(ejercicio_id, nSeries = 3, reps = 10) {
+      return {
+        key: uid(), ejercicio_id, nombre: this.exName(ejercicio_id),
+        reemplaza_ejercicio_id: null, reemplaza_nombre: null, motivo_cambio: null,
+        modo_peso: 'total', notas: '', ultima: null, reps_default: reps,
+        series: Array.from({ length: nSeries }, () => ({ reps, peso_kg: null, hecha: false })),
+      };
+    },
+    async loadUltima(it) {
+      const { data, error } = await this.sb.rpc('ultima_vez', { p_ejercicio: it.ejercicio_id });
+      if (error) return;
+      it.ultima = data || [];
+      if (it.ultima.length) {
+        it.modo_peso = it.ultima[0].modo_peso || 'total';
+        it.series.forEach((se, j) => {
+          if (se.peso_kg == null && !se.hecha) se.peso_kg = Number((it.ultima[j] || it.ultima[it.ultima.length - 1]).peso_kg);
+        });
+      }
+      this.persistDraft();
+    },
+    ultimaText(it) {
+      if (it.ultima === null) return 'Buscando la última vez…';
+      if (!it.ultima.length) return 'Primera vez con este ejercicio';
+      const u = it.ultima, unit = this.unit(u[0].modo_peso);
+      return 'Última vez (' + this.fmtDate(u[0].fecha) + '): ' + u.map(s => `${s.reps}×${Number(s.peso_kg)}`).join(', ') + ' ' + unit;
+    },
+    addSerie(it) {
+      const last = it.series[it.series.length - 1];
+      it.series.push({ reps: last?.reps ?? it.reps_default, peso_kg: last?.peso_kg ?? null, hecha: false });
+      this.persistDraft();
+    },
+    moveItem(i, d) { this.moveIn(this.draft.items, i, d); this.persistDraft(); },
+    removeItem(i) { if (confirm('¿Quitar ' + this.draft.items[i].nombre + '?')) { this.draft.items.splice(i, 1); this.persistDraft(); } },
+    openSwap(i) { this.swap = { open: true, index: i, motivo: 'ocupada', q: '', aplicar: false }; },
+    async applyToRutina(prevId, newId) {
+      const { error } = await this.sb.from('rutina_ejercicios').update({ ejercicio_id: newId })
+        .eq('rutina_id', this.draft.rutina_id).eq('ejercicio_id', prevId);
+      if (error) return this.notify('No se pudo actualizar la rutina: ' + error.message, 'error');
+      this.notify('Rutina ' + this.draft.rutina_nombre + ' actualizada');
+      this.loadCatalog();
+    },
+    pickExercise(e) {
+      if (this.swap.index >= 0) {
+        const it = this.draft.items[this.swap.index];
+        if (this.swap.aplicar && this.draft.rutina_id && it.ejercicio_id !== e.id) this.applyToRutina(it.ejercicio_id, e.id);
+        if (!it.reemplaza_ejercicio_id) { it.reemplaza_ejercicio_id = it.ejercicio_id; it.reemplaza_nombre = it.nombre; }
+        if (it.reemplaza_ejercicio_id === e.id) { it.reemplaza_ejercicio_id = null; it.reemplaza_nombre = null; it.motivo_cambio = null; }
+        else it.motivo_cambio = this.swap.motivo;
+        it.ejercicio_id = e.id; it.nombre = e.nombre; it.ultima = null; it.modo_peso = 'total';
+        it.series.forEach(se => { if (!se.hecha) se.peso_kg = null; });
+        this.loadUltima(it);
+      } else {
+        this.draft.items.push(this.newItem(e.id, 3, 10));
+        this.loadUltima(this.draft.items[this.draft.items.length - 1]);
+      }
+      this.swap.open = false; this.persistDraft();
+    },
+    doneSeries() { return this.draft ? this.draft.items.reduce((n, it) => n + it.series.filter(s => s.hecha).length, 0) : 0; },
+    persistDraft() { lsSet(LS_DRAFT, this.draft); },
+    discardSession() {
+      if (!confirm('¿Descartar la sesión? Se pierde lo cargado.')) return;
+      this.draft = null; lsSet(LS_DRAFT, null); this.view = 'home';
+    },
+    async finishSession() {
+      const items = this.draft.items.map(it => ({ ...it, done: it.series.filter(s => s.hecha && s.reps > 0) })).filter(it => it.done.length);
+      if (!items.length) return this.notify('Marcá con ✓ al menos una serie', 'error');
+      this.busy = true;
+      try {
+        const { data: ses, error: e1 } = await this.sb.from('sesiones').insert({
+          fecha: this.draft.fecha, rutina_id: this.draft.rutina_id,
+          rodilla_durante: this.draft.rodilla_durante, notas: this.draft.notas || null,
+        }).select().single();
+        if (e1) throw e1;
+        const { data: ses_ej, error: e2 } = await this.sb.from('sesion_ejercicios').insert(items.map((it, i) => ({
+          sesion_id: ses.id, ejercicio_id: it.ejercicio_id, orden: i + 1,
+          reemplaza_ejercicio_id: it.reemplaza_ejercicio_id, motivo_cambio: it.motivo_cambio, notas: it.notas || null,
+        }))).select('id, orden');
+        if (e2) throw e2;
+        const byOrden = Object.fromEntries(ses_ej.map(r => [r.orden, r.id]));
+        const rows = items.flatMap((it, i) => it.done.map((s, j) => ({
+          sesion_ejercicio_id: byOrden[i + 1], numero: j + 1, reps: s.reps,
+          peso_kg: s.peso_kg ?? 0, modo_peso: it.modo_peso,
+        })));
+        const { error: e3 } = await this.sb.from('series').insert(rows);
+        if (e3) throw e3;
+        this.draft = null; lsSet(LS_DRAFT, null);
+        this.notify('Sesión guardada 💪'); this.view = 'home'; this.loadHistory();
+      } catch (e) {
+        this.notify('No se pudo guardar (la sesión sigue en el teléfono): ' + e.message, 'error');
+      } finally { this.busy = false; }
+    },
+    async deleteSession(s) {
+      if (!confirm('¿Eliminar esta sesión del ' + this.fmtDate(s.fecha) + '?')) return;
+      const { error } = await this.sb.from('sesiones').delete().eq('id', s.id);
+      if (error) return this.notify(error.message, 'error');
+      this.loadHistory();
+    },
+
+    // ---------- Rutinas ----------
+    openRutina(r) {
+      this.editRutina = r
+        ? { id: r.id, nombre: r.nombre, tipo: r.tipo || 'otro', activa: r.activa,
+            items: [...(r.rutina_ejercicios || [])].sort((a, b) => a.orden - b.orden)
+              .map(re => ({ key: uid(), ejercicio_id: re.ejercicio_id, series_default: re.series_default, reps_default: re.reps_default })) }
+        : { id: null, nombre: '', tipo: 'torso', activa: true, items: [] };
+    },
+    addToRutina(id) { if (id) this.editRutina.items.push({ key: uid(), ejercicio_id: id, series_default: 4, reps_default: 10 }); },
+    async saveRutina() {
+      const r = this.editRutina;
+      if (!r.nombre.trim()) return this.notify('Poné un nombre', 'error');
+      this.busy = true;
+      try {
+        let id = r.id;
+        const fields = { nombre: r.nombre.trim(), tipo: r.tipo, activa: r.activa };
+        if (id) { const { error } = await this.sb.from('rutinas').update(fields).eq('id', id); if (error) throw error; }
+        else {
+          const { data, error } = await this.sb.from('rutinas').insert({ ...fields, orden: this.rutinas.length + 1 }).select().single();
+          if (error) throw error; id = data.id;
+        }
+        const { error: ed } = await this.sb.from('rutina_ejercicios').delete().eq('rutina_id', id);
+        if (ed) throw ed;
+        if (r.items.length) {
+          const { error: ei } = await this.sb.from('rutina_ejercicios').insert(r.items.map((it, i) => ({
+            rutina_id: id, ejercicio_id: it.ejercicio_id, orden: i + 1,
+            series_default: Math.max(1, it.series_default || 4), reps_default: Math.max(1, it.reps_default || 10),
+          })));
+          if (ei) throw ei;
+        }
+        this.editRutina = null; await this.loadCatalog(); this.notify('Rutina guardada');
+      } catch (e) { this.notify('Error: ' + e.message, 'error'); }
+      finally { this.busy = false; }
+    },
+
+    // ---------- Ejercicios ----------
+    activeExercises() { return this.ejercicios.filter(e => e.activo); },
+    exName(id) { return this.ejercicios.find(e => e.id === id)?.nombre || '…'; },
+    exerciseGroups() {
+      const g = {};
+      this.ejercicios.forEach(e => { (g[e.grupo_muscular || 'otros'] ||= []).push(e); });
+      return Object.keys(g).sort().map(k => ({ grupo: k, items: g[k] }));
+    },
+    async addExercise() {
+      if (!this.newEx.nombre.trim()) return this.notify('Poné un nombre', 'error');
+      const { error } = await this.sb.from('ejercicios').insert({ ...this.newEx, nombre: this.newEx.nombre.trim(), grupo_muscular: this.newEx.grupo_muscular.trim().toLowerCase() || null });
+      if (error) return this.notify(error.message, 'error');
+      this.newEx = { nombre: '', grupo_muscular: '', equipo: 'maquina', carga_rodilla: false };
+      await this.loadCatalog(); this.notify('Ejercicio agregado');
+    },
+    async toggleExercise(e) {
+      const { error } = await this.sb.from('ejercicios').update({ activo: !e.activo }).eq('id', e.id);
+      if (error) return this.notify(error.message, 'error');
+      e.activo = !e.activo;
+    },
+
+    // ---------- Utilidades ----------
+    moveIn(arr, i, d) { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; },
+    sortByOrden(a) { return [...(a || [])].sort((x, y) => x.orden - y.orden); },
+    unit(m) { return { total: 'kg', por_lado: 'kg/lado', por_brazo: 'kg/brazo' }[m] || 'kg'; },
+    seriesText(series) {
+      const s = [...(series || [])].sort((a, b) => a.numero - b.numero);
+      if (!s.length) return '';
+      return s.map(x => `${x.reps}×${Number(x.peso_kg)}`).join(', ') + ' ' + this.unit(s[0].modo_peso);
+    },
+    fmtDate(d) { if (!d) return ''; const [y, m, dd] = d.split('-'); return `${dd}/${m}/${y.slice(2)}`; },
+    kneeColor(n) { return n <= 2 ? 'btn-success' : n <= 4 ? 'btn-warning' : 'btn-error'; },
+    notify(msg, type = 'ok') { this.toast = { msg, type }; clearTimeout(this._t); this._t = setTimeout(() => this.toast.msg = '', 3500); },
+  };
+}
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</body>
+</html>
