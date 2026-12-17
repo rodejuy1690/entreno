@@ -23,7 +23,8 @@ La idea es que el proyecto sea acumulativo: más módulos con el tiempo (progres
 `ejercicios` → `rutinas` → `rutina_ejercicios` (plantillas con series/reps por defecto)
 `sesiones` → `sesion_ejercicios` (con `reemplaza_ejercicio_id` + `motivo_cambio`) → `series` (`reps`, `peso_kg`, `modo_peso`: total/por_lado/por_brazo, `rir`).
 Rodilla: `sesiones.rodilla_durante` y `rodilla_dia_siguiente` (0–10). Ejercicios marcan `carga_rodilla`.
-Superseries: `rutina_ejercicios.superserie` y `sesion_ejercicios.superserie` (letra A–Z o null). Ejercicios contiguos con la misma letra forman el grupo. En el front cada ítem lleva `junto` (unido al siguiente) y las letras se derivan con `letrasSuperserie()` al guardar; nunca se editan a mano. En una superserie el descanso arranca al marcar el último ejercicio del grupo.
+Superseries: `rutina_ejercicios.superserie` y `sesion_ejercicios.superserie` (letra A–Z o null). Ejercicios contiguos con la misma letra forman el grupo. En el front cada ítem lleva `junto` (unido al siguiente) y las letras se derivan con `letrasSuperserie()` al guardar; nunca se editan a mano. En una superserie el descanso arranca al marcar el último ejercicio del grupo. El último ítem nunca queda con `junto` (`soltarUltimo()`, aplicado en `persistDraft`, `moveIn` y al agregar); para sacar uno del medio usar `sacarDeSuperserie()`. `moveIn()` respeta los grupos: dentro del grupo reordena dejando las uniones por posición; en el borde mueve el grupo entero como bloque.
+Técnica: `ejercicios.imagen` (id de la biblioteca libre free-exercise-db, fotos desde GitHub raw, `REF_BASE`) y `ejercicios.video_url` (se abre afuera). La búsqueda traduce palabras comunes del español con `traducirBusqueda()`.
 
 ## Convenciones
 

@@ -77,12 +77,19 @@
     .btn-quiet { color: var(--muted); }
     .btn-quiet:hover { color: var(--text); }
     .btn-sm { min-height: 36px; padding: 0 16px; font-size: 14px; }
-    .btn-block { width: 100%; }
+    /* Ancho completo: si el texto no entra, pasa a dos líneas en vez de salirse */
+    .btn-block { width: 100%; white-space: normal; text-align: center; line-height: 1.25; padding-top: 10px; padding-bottom: 10px; }
     .btn-danger { color: var(--red); }
     .icon-btn {
       width: 40px; height: 40px; display: inline-grid; place-items: center; border-radius: var(--r-sm); flex: none;
       color: var(--muted);
     }
+    /* Flechas chicas para reordenar ejercicios en la sesión */
+    .ex-index { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; }
+    .mv-btn { width: 32px; height: 28px; display: inline-grid; place-items: center; border-radius: var(--r-sm); color: var(--muted); border: 1px solid var(--line); }
+    .mv-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+    .mv-btn:disabled { opacity: .3; }
+    .mv-btn:first-of-type { margin-left: 8px; }
     .icon-btn:hover { color: var(--text); background: color-mix(in srgb, currentColor 8%, transparent); }
     .icon-btn svg, .ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
@@ -301,6 +308,15 @@
     .date-pick { position: relative; display: inline; }
     .date-pick button { text-decoration: underline dashed; text-underline-offset: 3px; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; }
     .date-hidden { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+    /* Referencia de técnica */
+    .ref-imgs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .ref-imgs img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: var(--line); }
+    .ref-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 8px; }
+    .ref-opt { text-align: left; border: 1px solid var(--line); border-radius: 12px; padding: 6px; font-size: 12px; line-height: 1.3; color: var(--text); }
+    .ref-opt img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: var(--line); margin-bottom: 4px; display: block; }
+    .ref-opt.on { border-color: var(--red); box-shadow: inset 0 0 0 1px var(--red); }
+    button.chip { cursor: pointer; color: var(--text); }
+    a.btn { text-decoration: none; }
     .icon-btn.on { color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); }
 
     /* ---------- Historial ---------- */
@@ -590,9 +606,11 @@
                 <article class="card ex-card" :class="{ complete: isComplete(it), 'ss-card': ss(d.items, i), 'ss-cont': ss(d.items, i) && !ss(d.items, i).primero, 'ss-open': ss(d.items, i) && !ss(d.items, i).ultimo }">
                   <div class="row" style="align-items:flex-start">
                     <div class="grow">
+                      <template x-if="ss(d.items, i)"><div style="margin-bottom:4px"><span class="ss-tag" x-text="'Superserie ' + ss(d.items, i).letra + ' · ' + ss(d.items, i).pos + '/' + ss(d.items, i).total"></span></div></template>
                       <div class="ex-index num">
-                        <template x-if="ss(d.items, i)"><span class="ss-tag" x-text="'Superserie ' + ss(d.items, i).letra + ' · ' + ss(d.items, i).pos + '/' + ss(d.items, i).total"></span></template>
                         <span x-text="String(i + 1).padStart(2, '0') + (isComplete(it) ? ' · COMPLETO' : '')"></span>
+                        <button class="mv-btn" :disabled="i === 0" @click="moveItem(i, -1)" aria-label="Subir ejercicio"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
+                        <button class="mv-btn" :disabled="i === d.items.length - 1" @click="moveItem(i, 1)" aria-label="Bajar ejercicio"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
                       </div>
                       <h2 class="h2" x-text="it.nombre"></h2>
                       <template x-if="it.reemplaza_nombre">
@@ -601,6 +619,7 @@
                       <div class="chips">
                         <template x-if="it.ultima === null"><span class="chip">Buscando la última vez…</span></template>
                         <template x-if="it.ultima && !it.ultima.length"><span class="chip">Primera vez</span></template>
+                        <template x-if="tieneRef(it.ejercicio_id)"><button class="chip" @click="openFicha(it.ejercicio_id)">▶ Técnica</button></template>
                         <template x-if="it.ultima && it.ultima.length"><span class="chip" x-text="'Última · ' + fmtDate(it.ultima[0].fecha)"></span></template>
                         <template x-for="(u, k) in (it.ultima || [])" :key="k"><span class="chip num" x-text="u.reps + '×' + Number(u.peso_kg)"></span></template>
                       </div>
@@ -612,6 +631,8 @@
                       <div class="menu" x-show="menu" x-transition.opacity x-cloak>
                         <button @click="moveItem(i, -1); menu = false">Subir</button>
                         <button @click="moveItem(i, 1); menu = false">Bajar</button>
+                        <button x-show="ss(d.items, i)" @click="sacarDeSuperserie(d.items, i); persistDraft(); menu = false">Sacar de la superserie</button>
+                        <button @click="menu = false; openFicha(it.ejercicio_id)">Técnica del ejercicio</button>
                         <button x-show="i < d.items.length - 1" @click="it.junto = !it.junto; persistDraft(); menu = false" x-text="it.junto ? 'Separar del siguiente' : 'Superserie con el siguiente'"></button>
                         <button class="btn-danger" @click="menu = false; removeItem(i)">Quitar ejercicio</button>
                       </div>
@@ -776,7 +797,7 @@
                 <div class="list-row" :class="ss(ed.items, i) && 'ss-row'" style="flex-wrap:wrap">
                   <span class="faint num small" style="width:20px" x-text="i + 1"></span>
                   <span class="grow" style="font-weight:500">
-                    <template x-if="ss(ed.items, i)"><span class="ss-tag" x-text="'SS ' + ss(ed.items, i).letra"></span></template>
+                    <template x-if="ss(ed.items, i)"><button class="ss-tag" title="Sacar de la superserie" @click="sacarDeSuperserie(ed.items, i)" x-text="'SS ' + ss(ed.items, i).letra + ' ×'"></button></template>
                     <span x-text="exName(re.ejercicio_id)"></span>
                   </span>
                   <div class="row" style="gap:6px">
@@ -788,7 +809,7 @@
                     <button class="icon-btn" :class="re.junto && 'on'" :style="i === ed.items.length - 1 && 'visibility:hidden'" @click="re.junto = !re.junto" :title="re.junto ? 'Separar del siguiente' : 'Unir con el siguiente (superserie)'"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></svg></button>
                     <button class="icon-btn" @click="moveIn(ed.items, i, -1)" aria-label="Subir"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
                     <button class="icon-btn" @click="moveIn(ed.items, i, 1)" aria-label="Bajar"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
-                    <button class="icon-btn" @click="ed.items.splice(i, 1)" aria-label="Quitar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                    <button class="icon-btn" @click="ed.items.splice(i, 1); soltarUltimo(ed.items)" aria-label="Quitar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
                   </div>
                 </div>
               </template>
@@ -813,6 +834,15 @@
         <div class="ex-layout">
           <div class="card stack">
             <h2 class="h2">Nuevo ejercicio</h2>
+            <template x-if="newEx.imagen">
+              <div class="ref-imgs">
+                <img :src="refImg(newEx.imagen, 0)" alt="Posición inicial">
+                <img :src="refImg(newEx.imagen, 1)" alt="Posición final">
+              </div>
+            </template>
+            <button class="btn btn-quiet btn-block" @click="openFichaNuevo()"
+                    x-text="newEx.imagen || newEx.video_url ? 'Cambiar foto o video' : '¿No sabés cómo se llama? Elegilo por imagen →'"></button>
+            <p class="small muted" x-show="newEx.video_url">Con video de referencia ✓</p>
             <input class="input" x-model="newEx.nombre" placeholder="Nombre">
             <input class="input" x-model="newEx.grupo_muscular" placeholder="Grupo muscular">
             <select class="input" x-model="newEx.equipo">
@@ -827,13 +857,16 @@
             <button class="btn btn-red btn-block" @click="addExercise()">Agregar</button>
           </div>
           <div class="ex-groups">
+            <p class="small muted" style="margin-bottom:12px">Tocá un ejercicio para ponerle foto o video de referencia.</p>
             <template x-for="g in exerciseGroups()" :key="g.grupo">
               <section>
                 <p class="micro muted" style="margin-bottom:8px" x-text="g.grupo"></p>
                 <div class="card" style="padding:4px 20px">
                   <template x-for="e in g.items" :key="e.id">
                     <div class="list-row">
-                      <span class="grow" :style="!e.activo && 'opacity:.45; text-decoration:line-through'" x-text="e.nombre"></span>
+                      <button class="grow" style="text-align:left" :style="!e.activo && 'opacity:.45; text-decoration:line-through'" @click="openFicha(e.id, true)" x-text="e.nombre"></button>
+                      <span class="tag" x-show="e.imagen">Foto</span>
+                      <span class="tag" x-show="e.video_url">Video</span>
                       <span class="tag" x-show="e.carga_rodilla"><span class="dot"></span>Rodilla</span>
                       <button class="switch" :class="e.activo && 'on'" @click="toggleExercise(e)" :aria-label="'Activo: ' + e.nombre"></button>
                     </div>
@@ -877,6 +910,75 @@
         </button>
       </template>
     </nav>
+
+    <!-- Hoja: técnica del ejercicio (ver y editar foto / video) -->
+    <div class="sheet-bg" x-show="ficha.open" x-transition.opacity x-cloak @click="ficha.open = false"></div>
+    <div class="sheet" x-show="ficha.open" x-transition.opacity x-cloak @keydown.escape.window="ficha.open = false">
+      <div class="row">
+        <h3 class="h2 grow" x-text="ficha.nombre"></h3>
+        <button class="icon-btn" @click="ficha.open = false" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="scroll stack" style="padding-bottom:4px">
+        <template x-if="ficha.imagen">
+          <div class="ref-imgs">
+            <img :src="refImg(ficha.imagen, 0)" alt="Posición inicial" @error="$el.style.visibility = 'hidden'">
+            <img :src="refImg(ficha.imagen, 1)" alt="Posición final" @error="$el.style.visibility = 'hidden'">
+          </div>
+        </template>
+        <template x-if="!ficha.edit">
+          <div class="stack">
+            <p class="muted small" x-show="!ficha.imagen && !ficha.video_url">Todavía no tiene foto ni video de referencia.</p>
+            <a class="btn btn-red btn-block" x-show="ficha.video_url" :href="ficha.video_url" target="_blank" rel="noopener noreferrer">▶ Ver video</a>
+            <button class="btn btn-quiet btn-block" @click="editFicha()" x-text="ficha.imagen || ficha.video_url ? 'Cambiar referencia' : 'Agregar referencia'"></button>
+          </div>
+        </template>
+        <template x-if="ficha.edit">
+          <div class="stack">
+            <div>
+              <label class="label">Video (link de YouTube u otro)</label>
+              <input class="input" type="url" inputmode="url" placeholder="https://youtu.be/…" x-model.trim="ficha.video_url">
+            </div>
+            <div>
+              <div class="row">
+                <label class="label grow" style="margin:0">Foto · biblioteca libre (en inglés)</label>
+                <button class="btn-quiet small" x-show="ficha.imagen" @click="ficha.imagen = null">Quitar foto</button>
+              </div>
+              <template x-if="!ficha.explorar">
+                <div>
+                  <input class="input" style="margin-top:8px" placeholder="Buscar: press banca, sentadilla, curl…" x-model="ficha.q">
+                  <button class="btn btn-quiet btn-block" style="margin-top:4px" @click="ficha.explorar = true; ficha.limite = 40">Explorar la biblioteca por imagen →</button>
+                </div>
+              </template>
+              <template x-if="ficha.explorar">
+                <div>
+                  <div class="row" style="margin-top:8px">
+                    <select class="input grow" x-model="ficha.musculo" @change="ficha.limite = 40">
+                      <option value="">Todos los músculos</option>
+                      <template x-for="[k, label] in Object.entries(MUSCULOS)" :key="k"><option :value="k" x-text="label"></option></template>
+                    </select>
+                  </div>
+                  <button class="btn btn-quiet btn-block" style="margin-top:4px" @click="ficha.explorar = false">← Volver a buscar por nombre</button>
+                </div>
+              </template>
+              <p class="small muted" style="margin-top:8px" x-show="refDb.estado === 'cargando'">Cargando biblioteca…</p>
+              <p class="small muted" style="margin-top:8px" x-show="refDb.estado === 'error'">No se pudo cargar la biblioteca. Revisá la conexión.</p>
+              <p class="small muted" style="margin-top:8px" x-show="refDb.estado === 'ok' && !ficha.explorar && !refResults().length">Sin resultados. Probá con otra palabra (en inglés también: bench, squat, row…).</p>
+              <div class="ref-grid">
+                <template x-for="r in refResults()" :key="r.id">
+                  <button class="ref-opt" :class="ficha.imagen === r.id && 'on'" @click="ficha.imagen = r.id">
+                    <img :src="refImg(r.id, 0)" loading="lazy" alt="">
+                    <span x-text="r.name"></span>
+                  </button>
+                </template>
+              </div>
+              <button class="btn btn-quiet btn-block" style="margin-top:8px" x-show="ficha.explorar && refExplorar().length > ficha.limite" @click="ficha.limite += 40"
+                      x-text="'Ver más (' + (refExplorar().length - ficha.limite) + ' restantes)'"></button>
+            </div>
+            <button class="btn btn-red btn-block" :disabled="busy" @click="saveFicha()" x-text="ficha.id ? 'Guardar referencia' : 'Usar en el nuevo ejercicio'"></button>
+          </div>
+        </template>
+      </div>
+    </div>
 
     <!-- Hoja: elegir ejercicio (cambiar o agregar) -->
     <div class="sheet-bg" x-show="swap.open" x-transition.opacity x-cloak @click="swap.open = false"></div>
@@ -946,6 +1048,34 @@ const letrasSuperserie = (items) => {
   return out;
 };
 const juntoDesdeLetras = (list) => list.map((x, i) => !!(x.superserie && list[i + 1]?.superserie === x.superserie));
+// Biblioteca libre de ejercicios (Unlicense): JSON + 2 fotos por ejercicio, servidas desde GitHub
+const REF_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/';
+const norm = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// La biblioteca está en inglés: se traducen las palabras de gimnasio más comunes
+const FRASES_ES = { 'peso muerto': 'deadlift', 'press militar': 'shoulder press', 'hip thrust': 'hip thrust', 'de pie': 'standing', 'face pull': 'face pull' };
+const PALABRAS_ES = {
+  banca: 'bench', banco: 'bench', sentadilla: 'squat', sentadillas: 'squat', remo: 'row', jalon: 'pulldown', prensa: 'leg press',
+  vuelos: 'fly', aperturas: 'fly', apertura: 'fly', elevaciones: 'raise', elevacion: 'raise', laterales: 'lateral', frontales: 'front', frontal: 'front',
+  extension: 'extension', extensiones: 'extension', femoral: 'hamstrings', femorales: 'hamstrings', cuadriceps: 'quadriceps',
+  gemelos: 'calf', gemelo: 'calf', pantorrilla: 'calf', hombro: 'shoulders', hombros: 'shoulders', pecho: 'chest', espalda: 'back',
+  gluteo: 'glute', gluteos: 'glute', abdominales: 'abdominals', abdomen: 'abdominals', mancuerna: 'dumbbell', mancuernas: 'dumbbell',
+  barra: 'barbell', polea: 'cable', poleas: 'cable', maquina: 'machine', zancada: 'lunge', zancadas: 'lunge', estocada: 'lunge', estocadas: 'lunge',
+  plancha: 'plank', dominada: 'pull', dominadas: 'pull', fondos: 'dip', aductor: 'adduct', aductores: 'adduct', abductor: 'abduct', abductores: 'abduct',
+  martillo: 'hammer', predicador: 'preacher', inclinado: 'incline', inclinada: 'incline', declinado: 'decline', declinada: 'decline',
+  sentado: 'seated', sentada: 'seated', acostado: 'lying', tirada: 'pull', patada: 'kickback', encogimientos: 'shrug', cruce: 'crossover',
+};
+const MUSCULOS = {
+  chest: 'Pecho', lats: 'Dorsales', 'middle back': 'Espalda media', 'lower back': 'Espalda baja', traps: 'Trapecios',
+  shoulders: 'Hombros', biceps: 'Bíceps', triceps: 'Tríceps', forearms: 'Antebrazos', abdominals: 'Abdominales',
+  quadriceps: 'Cuádriceps', hamstrings: 'Isquiotibiales', glutes: 'Glúteos', calves: 'Gemelos',
+  adductors: 'Aductores', abductors: 'Abductores', neck: 'Cuello',
+};
+const VACIAS = new Set(['de', 'con', 'en', 'a', 'al', 'la', 'el', 'los', 'las', 'y', 'del', 'para']);
+const traducirBusqueda = (q) => {
+  let t = norm(q);
+  Object.entries(FRASES_ES).forEach(([es, en]) => { t = t.split(es).join(en); });
+  return t.split(/[^a-z0-9]+/).filter(w => w && !VACIAS.has(w)).flatMap(w => (PALABRAS_ES[w] || w).split(' '));
+};
 const mondayOf = (d) => { const x = new Date(d); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return isoLocal(x); };
 
 // Íconos de navegación (24×24, trazo 1.5)
@@ -999,8 +1129,11 @@ function app() {
     ejercicios: [], rutinas: [], history: [], pendingKnee: null,
     draft: lsGet(LS_DRAFT),
     editRutina: null,
-    newEx: { nombre: '', grupo_muscular: '', equipo: 'maquina', carga_rodilla: false },
+    newEx: { nombre: '', grupo_muscular: '', equipo: 'maquina', carga_rodilla: false, imagen: null, video_url: null },
     swap: { open: false, index: -1, motivo: 'ocupada', q: '', aplicar: false },
+    ficha: { open: false, id: null, nombre: '', imagen: null, video_url: '', edit: false, q: '', explorar: false, musculo: '', limite: 40 },
+    MUSCULOS,
+    refDb: { estado: null, items: [] },
     motivos: { ocupada: 'Ocupada', molestia: 'Molestia', otro: 'Otro' },
     modos: [['total', 'Total'], ['por_lado', 'Por lado'], ['por_brazo', 'Por brazo']],
     mode: lsGet('entreno.modo') || 'light',
@@ -1079,7 +1212,7 @@ function app() {
     // Lee la dirección actual y muestra la vista que corresponde
     applyRoute(load = true) {
       if (!this.user) return;
-      this.swap.open = false;
+      this.swap.open = false; this.ficha.open = false;
       if (this.dialog.open) this.answer(false);
       const [slug, sub] = location.hash.replace(/^#\/?/, '').split('/');
       let v = ROUTES[slug] || 'home';
@@ -1287,6 +1420,7 @@ function app() {
         it.series.forEach(se => { if (!se.hecha) se.peso_kg = null; });
         this.loadUltima(it);
       } else {
+        this.soltarUltimo(this.draft.items);
         this.draft.items.push(this.newItem(e.id, 3, 10));
         this.loadUltima(this.draft.items[this.draft.items.length - 1]);
       }
@@ -1307,7 +1441,17 @@ function app() {
       if (this.draft.retro) this.restStart = null;
       this.persistDraft();
     },
-    persistDraft() { lsSet(LS_DRAFT, this.draft); },
+    persistDraft() { if (this.draft) this.soltarUltimo(this.draft.items); lsSet(LS_DRAFT, this.draft); },
+    // El último ejercicio no puede estar "unido al siguiente": si queda así (al quitar o mover),
+    // la unión quedaría invisible y se pegaría al próximo ejercicio que se agregue.
+    soltarUltimo(items) { const l = items?.[items.length - 1]; if (l?.junto) l.junto = false; },
+    // Saca el ejercicio i de su superserie sin romper el resto del grupo
+    sacarDeSuperserie(items, i) {
+      const g = this.ss(items, i); if (!g) return;
+      if (g.ultimo) items[i - 1].junto = false;
+      else if (g.primero) items[i].junto = false;
+      else { const fin = i + g.total - g.pos; const [it] = items.splice(i, 1); it.junto = false; items.splice(fin, 0, it); }
+    },
     async discardSession() {
       const n = this.doneSeries();
       if (!await this.ask({
@@ -1391,7 +1535,7 @@ function app() {
               [...(r.rutina_ejercicios || [])].sort((a, b) => a.orden - b.orden)) }
         : { id: null, nombre: '', tipo: 'torso', activa: true, items: [] };
     },
-    addToRutina(id) { if (id) this.editRutina.items.push({ key: uid(), ejercicio_id: id, series_default: 4, reps_default: 10, junto: false }); },
+    addToRutina(id) { if (id) this.soltarUltimo(this.editRutina.items), this.editRutina.items.push({ key: uid(), ejercicio_id: id, series_default: 4, reps_default: 10, junto: false }); },
     async saveRutina() {
       const r = this.editRutina;
       if (!r.nombre.trim()) return this.notify('Poné un nombre', 'error');
@@ -1431,8 +1575,73 @@ function app() {
       if (!this.newEx.nombre.trim()) return this.notify('Poné un nombre', 'error');
       const { error } = await this.sb.from('ejercicios').insert({ ...this.newEx, nombre: this.newEx.nombre.trim(), grupo_muscular: this.newEx.grupo_muscular.trim().toLowerCase() || null });
       if (error) return this.notify(error.message, 'error');
-      this.newEx = { nombre: '', grupo_muscular: '', equipo: 'maquina', carga_rodilla: false };
+      this.newEx = { nombre: '', grupo_muscular: '', equipo: 'maquina', carga_rodilla: false, imagen: null, video_url: null };
       await this.loadCatalog(); this.notify('Ejercicio agregado');
+    },
+    // ---------- Referencia de técnica (free-exercise-db, dominio público) ----------
+    tieneRef(id) { const e = this.ejercicios.find(x => x.id === id); return !!(e?.imagen || e?.video_url); },
+    refImg(id, n) { return REF_BASE + 'exercises/' + id + '/' + n + '.jpg'; },
+    openFicha(id, edit = false) {
+      const e = this.ejercicios.find(x => x.id === id); if (!e) return;
+      this.ficha = { open: true, id, nombre: e.nombre, imagen: e.imagen || null, video_url: e.video_url || '', edit: false, q: '', explorar: false, musculo: '', limite: 40 };
+      if (edit && !e.imagen && !e.video_url) this.editFicha();
+    },
+    // Ficha para el formulario de nuevo ejercicio: arranca explorando por imagen
+    openFichaNuevo() {
+      this.ficha = { open: true, id: null, nombre: this.newEx.nombre.trim() || 'Nuevo ejercicio', imagen: this.newEx.imagen, video_url: this.newEx.video_url || '',
+        edit: false, q: '', explorar: true, musculo: '', limite: 40 };
+      this.editFicha();
+    },
+    async editFicha() {
+      this.ficha.edit = true;
+      if (!this.ficha.q && this.ficha.id) this.ficha.q = this.ficha.nombre;
+      if (this.refDb.estado === 'ok' || this.refDb.estado === 'cargando') return;
+      this.refDb.estado = 'cargando';
+      try {
+        const r = await fetch(REF_BASE + 'dist/exercises.json');
+        if (!r.ok) throw new Error(r.status);
+        this.refDb.items = (await r.json()).map(x => ({ id: x.id, name: x.name, equipo: x.equipment, musculos: x.primaryMuscles || [], estira: x.category === 'stretching', hay: norm([x.name, x.equipment, ...(x.primaryMuscles || [])].join(' ')) }));
+        this.refDb.estado = 'ok';
+      } catch { this.refDb.estado = 'error'; }
+    },
+    refResults() {
+      if (this.refDb.estado !== 'ok') return [];
+      if (this.ficha.explorar) return this.refExplorar().slice(0, this.ficha.limite);
+      const tokens = traducirBusqueda(this.ficha.q);
+      if (!tokens.length) return [];
+      // Primero los que tienen todas las palabras; si no hay ninguno, los que tienen más
+      // (ej.: "curl camarero" no existe en la biblioteca, pero muestra los curls)
+      const puntaje = this.refDb.items.map(x => ({ x, n: tokens.filter(t => x.hay.includes(t)).length })).filter(r => r.n);
+      const max = Math.max(0, ...puntaje.map(r => r.n));
+      return puntaje.filter(r => r.n === max).map(r => r.x).slice(0, 40);
+    },
+    // Explorar: toda la biblioteca (sin estiramientos), filtrada por músculo principal
+    refExplorar() {
+      const m = this.ficha.musculo;
+      return this.refDb.items.filter(x => !x.estira && (!m || x.musculos.includes(m)));
+    },
+    async saveFicha() {
+      const v = this.ficha.video_url || null;
+      if (v && !/^https?:\/\//.test(v)) return this.notify('El video tiene que ser un link (https://…)', 'error');
+      if (!this.ficha.id) return this.usarEnNuevo(v);
+      this.busy = true;
+      const { error } = await this.sb.from('ejercicios').update({ imagen: this.ficha.imagen, video_url: v }).eq('id', this.ficha.id);
+      this.busy = false;
+      if (error) return this.notify(error.message, 'error');
+      const e = this.ejercicios.find(x => x.id === this.ficha.id);
+      if (e) { e.imagen = this.ficha.imagen; e.video_url = v; }
+      this.ficha.edit = false; this.notify('Referencia guardada');
+    },
+    // Pasa la referencia elegida al formulario y completa lo que esté vacío
+    usarEnNuevo(v) {
+      const n = this.newEx, r = this.refDb.items.find(x => x.id === this.ficha.imagen);
+      n.imagen = this.ficha.imagen; n.video_url = v;
+      if (r) {
+        if (!n.nombre.trim()) n.nombre = r.name;
+        if (!n.grupo_muscular.trim() && r.musculos[0]) n.grupo_muscular = (MUSCULOS[r.musculos[0]] || r.musculos[0]).toLowerCase();
+        n.equipo = { barbell: 'barra', 'e-z curl bar': 'barra', dumbbell: 'mancuerna', kettlebells: 'mancuerna', cable: 'polea', machine: 'maquina', 'body only': 'peso_corporal' }[r.equipo] || 'otro';
+      }
+      this.ficha.open = false;
     },
     async toggleExercise(e) {
       const { error } = await this.sb.from('ejercicios').update({ activo: !e.activo }).eq('id', e.id);
@@ -1441,7 +1650,23 @@ function app() {
     },
 
     // ---------- Utilidades ----------
-    moveIn(arr, i, d) { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; },
+    // Mover respetando superseries: dentro del grupo reordena (las uniones quedan en su lugar);
+    // en el borde, el grupo entero se mueve como bloque por encima/debajo del vecino (suelto o grupo).
+    moveIn(arr, i, d) {
+      const bloque = (k) => { const g = this.ss(arr, k); const a = g ? k - g.pos + 1 : k; return [a, g ? a + g.total - 1 : k]; };
+      const j = i + d;
+      if (j < 0 || j >= arr.length) return;
+      const [a, b] = bloque(i);
+      if (j >= a && j <= b) {
+        const ji = arr[i].junto, jj = arr[j].junto;
+        [arr[i], arr[j]] = [arr[j], arr[i]]; arr[i].junto = ji; arr[j].junto = jj;
+      } else {
+        const [va, vb] = bloque(d < 0 ? a - 1 : b + 1);
+        const mio = arr.slice(a, b + 1), otro = arr.slice(va, vb + 1);
+        arr.splice(Math.min(a, va), mio.length + otro.length, ...(d < 0 ? [...mio, ...otro] : [...otro, ...mio]));
+      }
+      this.soltarUltimo(arr);
+    },
     sortByOrden(a) { return [...(a || [])].sort((x, y) => x.orden - y.orden); },
     unit(m) { return { total: 'kg', por_lado: 'kg/lado', por_brazo: 'kg/brazo' }[m] || 'kg'; },
     seriesText(series) {

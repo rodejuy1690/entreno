@@ -92,6 +92,14 @@ alter table public.rutina_ejercicios add column if not exists superserie text ch
 alter table public.sesion_ejercicios add column if not exists superserie text check (superserie ~ '^[A-Z]$');
 
 -- ---------------------------------------------------------------------
+-- Referencia de técnica por ejercicio:
+--   imagen    = id de la biblioteca libre free-exercise-db (github.com/yuhonas/free-exercise-db)
+--   video_url = link a un video (YouTube u otro), se abre afuera de la app
+-- ---------------------------------------------------------------------
+alter table public.ejercicios add column if not exists imagen text;
+alter table public.ejercicios add column if not exists video_url text check (video_url ~ '^https?://');
+
+-- ---------------------------------------------------------------------
 -- Índices
 -- ---------------------------------------------------------------------
 create index if not exists idx_rutina_ejercicios_rutina on public.rutina_ejercicios (rutina_id);
