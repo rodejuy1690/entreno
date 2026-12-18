@@ -374,6 +374,13 @@ a.btn { text-decoration: none; }
   background: var(--surface); border-radius: var(--r-card) var(--r-card) 0 0; padding: 20px 16px calc(16px + env(safe-area-inset-bottom));
   max-width: 680px; margin: 0 auto;
 }
+/* Celular: la hoja se apoya sobre el teclado (--kb y --vv-h los mide app.js) */
+@media (max-width: 1023px) {
+  .sheet { bottom: var(--kb, 0px); max-height: calc(var(--vv-h, 100dvh) * .88); }
+  /* Hoja con buscador: alto fijo, así el campo no salta al filtrar */
+  .sheet.alta { height: calc(var(--vv-h, 100dvh) * .88); }
+  .sheet.alta .scroll { flex: 1; }
+}
 @media (min-width: 1024px) {
   .sheet { bottom: auto; top: 50%; left: calc(50% + var(--side-w) / 2); right: auto; width: 560px; transform: translate(-50%, -50%); border-radius: var(--r-card); max-height: 80dvh; padding: 24px; }
 }

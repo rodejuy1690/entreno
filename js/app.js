@@ -25,6 +25,18 @@ for (const p of [estado(), ...partes]) for (const k of Object.keys(p)) {
   vistos.add(k);
 }
 
+// Teclado del celular: en Chrome Android tapa lo fijo abajo en vez de achicar la pantalla.
+// Se publica su alto (--kb) y el alto visible (--vv-h) para que las hojas suban sobre él.
+const vv = window.visualViewport;
+if (vv) {
+  const raiz = document.documentElement.style;
+  const medir = () => {
+    raiz.setProperty('--kb', Math.max(0, window.innerHeight - vv.height - vv.offsetTop) + 'px');
+    raiz.setProperty('--vv-h', vv.height + 'px');
+  };
+  vv.addEventListener('resize', medir); vv.addEventListener('scroll', medir); medir();
+}
+
 window.app = () => combinar(estado(), ...partes);
 Alpine.plugin(collapse);
 window.Alpine = Alpine;

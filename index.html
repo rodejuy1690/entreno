@@ -10,22 +10,22 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- versiones:inicio (lo escribe versionar.js, no editar a mano) -->
-  <link rel="stylesheet" href="css/estilos.css?v=202612180054">
+  <link rel="stylesheet" href="css/estilos.css?v=202612180103">
   <script type="importmap">
   {
     "imports": {
-      "./js/app.js": "./js/app.js?v=202612180054",
-      "./js/arte.js": "./js/arte.js?v=202612180054",
-      "./js/biblioteca.js": "./js/biblioteca.js?v=202612180054",
-      "./js/ejercicios.js": "./js/ejercicios.js?v=202612180054",
-      "./js/historial.js": "./js/historial.js?v=202612180054",
-      "./js/inicio.js": "./js/inicio.js?v=202612180054",
-      "./js/nucleo.js": "./js/nucleo.js?v=202612180054",
-      "./js/progreso.js": "./js/progreso.js?v=202612180054",
-      "./js/rutinas.js": "./js/rutinas.js?v=202612180054",
-      "./js/sesion.js": "./js/sesion.js?v=202612180054",
-      "./js/superseries.js": "./js/superseries.js?v=202612180054",
-      "./js/util.js": "./js/util.js?v=202612180054"
+      "./js/app.js": "./js/app.js?v=202612180103",
+      "./js/arte.js": "./js/arte.js?v=202612180103",
+      "./js/biblioteca.js": "./js/biblioteca.js?v=202612180103",
+      "./js/ejercicios.js": "./js/ejercicios.js?v=202612180103",
+      "./js/historial.js": "./js/historial.js?v=202612180103",
+      "./js/inicio.js": "./js/inicio.js?v=202612180103",
+      "./js/nucleo.js": "./js/nucleo.js?v=202612180103",
+      "./js/progreso.js": "./js/progreso.js?v=202612180103",
+      "./js/rutinas.js": "./js/rutinas.js?v=202612180103",
+      "./js/sesion.js": "./js/sesion.js?v=202612180103",
+      "./js/superseries.js": "./js/superseries.js?v=202612180103",
+      "./js/util.js": "./js/util.js?v=202612180103"
     }
   }
   </script>
@@ -753,11 +753,12 @@
 
     <!-- Hoja: elegir ejercicio (cambiar o agregar) -->
     <div class="sheet-bg" x-show="swap.open" x-transition.opacity x-cloak @click="swap.open = false"></div>
-    <div class="sheet" x-show="swap.open" x-transition.opacity x-cloak>
+    <div class="sheet alta" x-show="swap.open" x-transition.opacity x-cloak>
       <div class="row">
         <h3 class="h2 grow" x-text="swap.index >= 0 ? 'Cambiar ejercicio' : 'Agregar ejercicio'"></h3>
         <button class="icon-btn" @click="swap.open = false" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
+      <input class="input" style="margin-top:12px" type="search" enterkeyhint="search" placeholder="Buscar ejercicio…" x-model="swap.q">
       <template x-if="swap.index >= 0">
         <div style="margin-top:12px">
           <label class="label">Motivo</label>
@@ -772,7 +773,6 @@
           <button class="switch" :class="swap.aplicar && 'on'" @click="swap.aplicar = !swap.aplicar" aria-label="Aplicar a la rutina"></button>
         </div>
       </template>
-      <input class="input" style="margin-top:12px" placeholder="Buscar…" x-model="swap.q">
       <div class="scroll">
         <template x-for="e in activeExercises().filter(e => e.nombre.toLowerCase().includes(swap.q.toLowerCase()))" :key="e.id">
           <button class="pick" @click="pickExercise(e)"><span x-text="e.nombre"></span><span class="small faint" x-text="e.grupo_muscular"></span></button>
@@ -794,6 +794,6 @@
   </div>
 </template>
 
-<script type="module" src="js/app.js?v=202612180054"></script>
+<script type="module" src="js/app.js?v=202612180103"></script>
 </body>
 </html>
