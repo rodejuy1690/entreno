@@ -20,6 +20,7 @@ export const estado = () => ({
     MUSCULOS, GRUPOS,
     refDb: { estado: null, items: [] },
     // Progreso: filtro de tiempo y sesiones cargadas (version sube en cada recarga)
+    exp: { open: false, que: null, rango: 'mes', desde: '', hasta: '', tipos: 'ambos', busy: false },
     reg: regVacio(), regHoy: [], regBusy: false,
     priv: { abierto: false, lista: [], dias: 30, modo: null, pin: '', pin2: '', error: '', password: '', estado: null },
     prog: { rango: 'mes', desde: '', hasta: '', ejercicio: null, estado: null, sesiones: [], version: 0 },
@@ -105,14 +106,14 @@ export default {
     // Lee la dirección actual y muestra la vista que corresponde
     applyRoute(load = true) {
       if (!this.user) return;
-      this.swap.open = false; this.ficha.open = false;
+      this.swap.open = false; this.ficha.open = false; this.exp.open = false;
       if (this.dialog.open) this.answer(false);
       const [slug, sub] = location.hash.replace(/^#\/?/, '').split('/');
       let v = ROUTES[slug] || 'home';
       if (v === 'session' && !this.draft) v = 'home';
       const h = '#/' + SLUG[v] + (v === 'rutinas' && sub ? '/' + sub : '');
       if (location.hash !== h) history.replaceState(null, '', h);
-      if (v !== 'registro' && this.priv.abierto) this.privBloquear();
+      if (v !== 'registro' && (this.priv.abierto || this.priv.modo)) this.privBloquear();
       this.view = v; this.editRutina = null;
       if (v === 'entrenar') this.fechaNueva = today();
       if (v === 'rutinas' && sub) {

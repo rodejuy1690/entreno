@@ -35,8 +35,9 @@ export const regVacio = (tipo = 'comida') => ({
 export default {
   // ---------- Registro ----------
   regTipos() { return TIPOS_REG; },
-  regCategorias() { return CATEGORIAS[this.reg.tipo] || []; },
-  regEtiqueta(r) { return etiqueta(r.tipo, r.categoria); },
+  // Los eventos no muestran opciones: solo intensidad y texto
+  regCategorias() { return this.reg.tipo === 'novedad' ? [] : CATEGORIAS[this.reg.tipo] || []; },
+  regEtiqueta(r) { return etiqueta(r.tipo, r.categoria) || { comida: 'Comida', bebida: 'Bebida', novedad: 'Evento' }[r.tipo] || ''; },
   regSetTipo(t) { this.reg = regVacio(t); },
   regSetCategoria(k) {
     this.reg.categoria = this.reg.categoria === k ? '' : k;
@@ -59,7 +60,8 @@ export default {
   async regGuardar() {
     const r = this.reg;
     if (r.tipo === 'comida' && !r.categoria && !r.descripcion.trim()) return this.notify('Elegí el momento o escribí qué comiste', 'error');
-    if (r.tipo !== 'comida' && !r.categoria) return this.notify(r.tipo === 'bebida' ? 'Elegí qué tomaste' : 'Elegí qué pasó', 'error');
+    if (r.tipo === 'bebida' && !r.categoria) return this.notify('Elegí qué tomaste', 'error');
+    if (r.tipo === 'novedad' && r.valor == null && !r.descripcion.trim()) return this.notify('Poné la intensidad o qué pasó', 'error');
     if (!r.fecha || r.fecha > today()) r.fecha = today();
     const privado = r.tipo === 'novedad';
     this.regBusy = true;
@@ -71,7 +73,7 @@ export default {
     });
     this.regBusy = false;
     if (error) return this.notify('No se pudo guardar: ' + error.message, 'error');
-    this.notify(privado ? 'Evento guardado 🔒' : 'Registrado');
+    this.notify('Guardado');
     this.reg = regVacio(r.tipo);
     if (privado) { if (this.priv.abierto) this.privCargar(); } else this.loadRegistros();
   },
