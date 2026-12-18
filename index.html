@@ -10,22 +10,22 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- versiones:inicio (lo escribe versionar.js, no editar a mano) -->
-  <link rel="stylesheet" href="css/estilos.css?v=202612180049">
+  <link rel="stylesheet" href="css/estilos.css?v=202612180054">
   <script type="importmap">
   {
     "imports": {
-      "./js/app.js": "./js/app.js?v=202612180049",
-      "./js/arte.js": "./js/arte.js?v=202612180049",
-      "./js/biblioteca.js": "./js/biblioteca.js?v=202612180049",
-      "./js/ejercicios.js": "./js/ejercicios.js?v=202612180049",
-      "./js/historial.js": "./js/historial.js?v=202612180049",
-      "./js/inicio.js": "./js/inicio.js?v=202612180049",
-      "./js/nucleo.js": "./js/nucleo.js?v=202612180049",
-      "./js/progreso.js": "./js/progreso.js?v=202612180049",
-      "./js/rutinas.js": "./js/rutinas.js?v=202612180049",
-      "./js/sesion.js": "./js/sesion.js?v=202612180049",
-      "./js/superseries.js": "./js/superseries.js?v=202612180049",
-      "./js/util.js": "./js/util.js?v=202612180049"
+      "./js/app.js": "./js/app.js?v=202612180054",
+      "./js/arte.js": "./js/arte.js?v=202612180054",
+      "./js/biblioteca.js": "./js/biblioteca.js?v=202612180054",
+      "./js/ejercicios.js": "./js/ejercicios.js?v=202612180054",
+      "./js/historial.js": "./js/historial.js?v=202612180054",
+      "./js/inicio.js": "./js/inicio.js?v=202612180054",
+      "./js/nucleo.js": "./js/nucleo.js?v=202612180054",
+      "./js/progreso.js": "./js/progreso.js?v=202612180054",
+      "./js/rutinas.js": "./js/rutinas.js?v=202612180054",
+      "./js/sesion.js": "./js/sesion.js?v=202612180054",
+      "./js/superseries.js": "./js/superseries.js?v=202612180054",
+      "./js/util.js": "./js/util.js?v=202612180054"
     }
   }
   </script>
@@ -237,7 +237,7 @@
           <div class="page">
             <div class="grow">
               <p class="micro muted">
-                <span x-text="d.retro ? 'Carga atrasada' : 'Sesión en curso'"></span> ·
+                <span x-text="d.edita ? 'Editando sesión' : d.retro ? 'Carga atrasada' : 'Sesión en curso'"></span> ·
                 <span class="date-pick">
                   <button @click="pickDate($refs.fechaSes)" title="Cambiar fecha" x-text="fmtDate(d.fecha)"></button>
                   <input type="date" class="date-hidden" x-ref="fechaSes" :max="hoy()" x-model="d.fecha" @change="setFecha()">
@@ -328,7 +328,7 @@
             <aside id="fin-sesion" class="stage finish stack">
               <p class="micro muted">Final</p>
               <h2 class="display">Cerrar sesión.</h2>
-              <p class="muted" style="margin-bottom:8px"><span class="num" x-text="doneSeries()"></span> series <span x-text="d.retro ? 'cargadas para el ' + fmtDate(d.fecha) : 'hechas en ' + (elapsed() || '—')"></span>. Solo se guardan las marcadas.</p>
+              <p class="muted" style="margin-bottom:8px"><span class="num" x-text="doneSeries()"></span> series <span x-text="d.edita ? 'para el ' + fmtDate(d.fecha) : d.retro ? 'cargadas para el ' + fmtDate(d.fecha) : 'hechas en ' + (elapsed() || '—')"></span>. Solo se guardan las marcadas.</p>
               <div>
                 <label class="label">Rodilla durante la sesión</label>
                 <div class="knee">
@@ -337,8 +337,8 @@
                 <div class="knee-legend micro muted"><span>Nada</span><span>Mucha</span></div>
               </div>
               <textarea class="input" placeholder="Notas de la sesión" x-model="d.notas" @change="persistDraft()"></textarea>
-              <button class="btn btn-red btn-block" style="margin-top:12px" :disabled="busy" @click="finishSession()"><span x-show="busy" class="spin"></span> Terminar y guardar</button>
-              <button class="btn btn-quiet btn-sm btn-block" style="color:var(--fog)" @click="discardSession()">Abandonar entrenamiento</button>
+              <button class="btn btn-red btn-block" style="margin-top:12px" :disabled="busy" @click="finishSession()"><span x-show="busy" class="spin"></span> <span x-text="d.edita ? 'Guardar cambios' : 'Terminar y guardar'"></span></button>
+              <button class="btn btn-quiet btn-sm btn-block" style="color:var(--fog)" @click="discardSession()" x-text="d.edita ? 'Descartar cambios' : 'Abandonar entrenamiento'"></button>
             </aside>
           </div>
         </div>
@@ -387,6 +387,7 @@
                         </div>
                       </template>
                       <template x-if="s.notas"><p class="small muted" style="font-style:italic; margin-bottom:8px" x-text="s.notas"></p></template>
+                      <button class="small" style="margin-right:16px" @click="editSession(s)">Editar sesión</button>
                       <button class="small btn-danger" @click="deleteSession(s)">Eliminar sesión</button>
                     </div>
                   </div>
@@ -793,6 +794,6 @@
   </div>
 </template>
 
-<script type="module" src="js/app.js?v=202612180049"></script>
+<script type="module" src="js/app.js?v=202612180054"></script>
 </body>
 </html>

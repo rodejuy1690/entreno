@@ -23,6 +23,39 @@ export default {
       this.persistDraft(); this.go('session');
       this.draft.items.forEach(it => this.loadUltima(it));
     },
+    // Editar una sesión guardada: se abre en la misma pantalla de entrenamiento, con sus
+    // series marcadas. draft.edita guarda el id original; al guardar se graba la versión
+    // nueva y recién después se borra la vieja (si se corta a mitad, queda duplicada, no perdida).
+    async editSession(s) {
+      if (this.draft && !await this.ask({
+        titulo: this.draft.edita ? '¿Dejar la otra edición?' : '¿Descartar la sesión en curso?',
+        texto: `Tenés ${this.draft.rutina_nombre || 'una sesión libre'} abierta con ${this.seriesTxt(this.doneSeries())}. Para editar esta, esa se descarta.`,
+        ok: 'Descartar y editar',
+      })) return;
+      const { data, error } = await this.sb.from('sesiones')
+        .select('id, fecha, rutina_id, notas, rodilla_durante, rodilla_dia_siguiente, rutinas(nombre), sesion_ejercicios(orden, ejercicio_id, reemplaza_ejercicio_id, motivo_cambio, notas, superserie, series(numero, reps, peso_kg, modo_peso))')
+        .eq('id', s.id).single();
+      if (error) return this.notify('No se pudo abrir la sesión: ' + error.message, 'error');
+      const base = [...(data.sesion_ejercicios || [])].sort((a, b) => a.orden - b.orden);
+      const juntos = juntoDesdeLetras(base);
+      this.draft = {
+        edita: data.id, rutina_id: data.rutina_id, rutina_nombre: data.rutinas?.nombre || null,
+        inicio: null, fecha: data.fecha, retro: true,
+        rodilla_durante: data.rodilla_durante, rodilla_dia_siguiente: data.rodilla_dia_siguiente, notas: data.notas || '',
+        items: base.map((se, k) => {
+          const series = [...(se.series || [])].sort((a, b) => a.numero - b.numero);
+          return {
+            ...this.newItem(se.ejercicio_id, 0, series[0]?.reps ?? 10),
+            reemplaza_ejercicio_id: se.reemplaza_ejercicio_id, reemplaza_nombre: se.reemplaza_ejercicio_id ? this.exName(se.reemplaza_ejercicio_id) : null,
+            motivo_cambio: se.motivo_cambio, notas: se.notas || '', modo_peso: series[0]?.modo_peso || 'total', junto: juntos[k], guardado: true,
+            series: series.map(x => ({ reps: x.reps, peso_kg: Number(x.peso_kg), hecha: true })),
+          };
+        }),
+      };
+      this.restStart = null;
+      this.persistDraft(); this.go('session');
+      this.draft.items.forEach(it => this.loadUltima(it));
+    },
     newItem(ejercicio_id, nSeries = 3, reps = 10) {
       return {
         key: uid(), ejercicio_id, nombre: this.exName(ejercicio_id),
@@ -32,10 +65,12 @@ export default {
       };
     },
     async loadUltima(it) {
-      const { data, error } = await this.sb.rpc('ultima_vez', { p_ejercicio: it.ejercicio_id });
+      // Al editar, "Última vez" no puede ser esta misma sesión
+      const { data, error } = await this.sb.rpc('ultima_vez', { p_ejercicio: it.ejercicio_id, p_excluir_sesion: this.draft?.edita || null });
       if (error) return;
       it.ultima = data || [];
-      if (it.ultima.length) {
+      // Un ejercicio que viene de la sesión guardada conserva su modo de peso
+      if (it.ultima.length && !it.guardado) {
         it.modo_peso = it.ultima[0].modo_peso || 'total';
         it.series.forEach((se, j) => {
           if (se.peso_kg == null && !se.hecha) se.peso_kg = Number((it.ultima[j] || it.ultima[it.ultima.length - 1]).peso_kg);
@@ -97,7 +132,7 @@ export default {
         if (!it.reemplaza_ejercicio_id) { it.reemplaza_ejercicio_id = it.ejercicio_id; it.reemplaza_nombre = it.nombre; }
         if (it.reemplaza_ejercicio_id === e.id) { it.reemplaza_ejercicio_id = null; it.reemplaza_nombre = null; it.motivo_cambio = null; }
         else it.motivo_cambio = this.swap.motivo;
-        it.ejercicio_id = e.id; it.nombre = e.nombre; it.ultima = null; it.modo_peso = 'total';
+        it.ejercicio_id = e.id; it.nombre = e.nombre; it.ultima = null; it.modo_peso = 'total'; it.guardado = false;
         it.series.forEach(se => { if (!se.hecha) se.peso_kg = null; });
         this.loadUltima(it);
       } else {
@@ -111,19 +146,23 @@ export default {
     totalSeries() { return this.draft ? this.draft.items.reduce((n, it) => n + it.series.length, 0) : 0; },
     elapsed() { return this.draft?.inicio && !this.draft.retro ? this.fmtDur(this.now - this.draft.inicio) : ''; },
     progressLabel() { return this.draft?.retro ? this.fmtDate(this.draft.fecha) : this.elapsed(); },
-    liveLabel() { return this.draft?.retro ? 'Carga del ' + this.fmtDate(this.draft.fecha) : 'En curso · ' + this.elapsed(); },
+    liveLabel() { if (this.draft?.edita) return 'Editando el ' + this.fmtDate(this.draft.fecha); return this.draft?.retro ? 'Carga del ' + this.fmtDate(this.draft.fecha) : 'En curso · ' + this.elapsed(); },
     hoy() { return today(); },
     ayer() { return this.daysAgo(1); },
     pickDate(input) { try { input.showPicker(); } catch { input.focus(); } },
     // Cambio de fecha dentro de la sesión: nunca a futuro; si queda en el pasado, pasa a carga atrasada
     setFecha() {
       if (!this.draft.fecha || this.draft.fecha > today()) this.draft.fecha = today();
-      this.draft.retro = this.draft.fecha < today();
+      this.draft.retro = !!this.draft.edita || this.draft.fecha < today();
       if (this.draft.retro) this.restStart = null;
       this.persistDraft();
     },
     persistDraft() { if (this.draft) this.soltarUltimo(this.draft.items); lsSet(LS_DRAFT, this.draft); },
     async discardSession() {
+      if (this.draft.edita) {
+        if (await this.ask({ titulo: '¿Descartar los cambios?', texto: 'La sesión guardada queda como estaba.', ok: 'Descartar', cancelar: 'Seguir editando' })) this.closeDraft('history');
+        return;
+      }
       const n = this.doneSeries();
       if (!await this.ask({
         titulo: '¿Abandonar el entrenamiento?',
@@ -134,8 +173,8 @@ export default {
     },
     // Sale de la sesión y borra el borrador. La plantilla de la sesión usa su
     // propia referencia (d), así que no lee el draft en null mientras se desarma.
-    closeDraft() {
-      lsSet(LS_DRAFT, null); this.restStart = null; this.go('home');
+    closeDraft(destino = 'home') {
+      lsSet(LS_DRAFT, null); this.restStart = null; this.go(destino);
       this.draft = null;
     },
     // Series hechas con valores probablemente mal tipeados: más de 40 reps, o un peso
@@ -170,7 +209,7 @@ export default {
       try {
         const { data: ses, error: e1 } = await this.sb.from('sesiones').insert({
           fecha: this.draft.fecha, rutina_id: this.draft.rutina_id,
-          rodilla_durante: this.draft.rodilla_durante, notas: this.draft.notas || null,
+          rodilla_durante: this.draft.rodilla_durante, rodilla_dia_siguiente: this.draft.rodilla_dia_siguiente ?? null, notas: this.draft.notas || null,
         }).select().single();
         if (e1) throw e1;
         const { data: ses_ej, error: e2 } = await this.sb.from('sesion_ejercicios').insert(items.map((it, i) => ({
@@ -185,6 +224,12 @@ export default {
         })));
         const { error: e3 } = await this.sb.from('series').insert(rows);
         if (e3) throw e3;
+        // Edición: la versión nueva ya está completa; recién ahora se borra la vieja (en cascada)
+        if (this.draft.edita) {
+          const { error: e4 } = await this.sb.from('sesiones').delete().eq('id', this.draft.edita);
+          if (e4) { this.notify('Se guardó la versión nueva, pero no se pudo borrar la anterior: eliminala desde el Historial', 'error'); this.closeDraft('history'); return; }
+          this.notify('Cambios guardados'); this.closeDraft('history'); return;
+        }
         this.notify('Sesión guardada 💪'); this.closeDraft();
       } catch (e) {
         this.notify('No se pudo guardar (la sesión sigue en el teléfono): ' + e.message, 'error');
