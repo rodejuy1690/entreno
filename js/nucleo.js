@@ -2,6 +2,7 @@
 import { LS_CFG, LS_DRAFT, lsGet, lsSet, isoLocal, today, ROUTES, SLUG, GRUPOS } from './util.js';
 import { MUSCULOS } from './biblioteca.js';
 import { ICONS, ART } from './arte.js';
+import { regVacio } from './registros.js';
 
 // Estado inicial: se crea uno nuevo cada vez que Alpine monta app()
 export const estado = () => ({
@@ -19,6 +20,8 @@ export const estado = () => ({
     MUSCULOS, GRUPOS,
     refDb: { estado: null, items: [] },
     // Progreso: filtro de tiempo y sesiones cargadas (version sube en cada recarga)
+    reg: regVacio(), regHoy: [], regBusy: false,
+    priv: { abierto: false, lista: [], dias: 30, modo: null, pin: '', pin2: '', error: '', password: '', estado: null },
     prog: { rango: 'mes', desde: '', hasta: '', ejercicio: null, estado: null, sesiones: [], version: 0 },
     motivos: { plan: 'Plan', ocupada: 'Ocupada', molestia: 'Molestia', otro: 'Otro' },
     modos: [['total', 'Total'], ['por_lado', 'Por lado'], ['por_brazo', 'Por brazo']],
@@ -30,6 +33,7 @@ export const estado = () => ({
       { id: 'entrenar', label: 'Entrenar', icon: ICONS.entrenar, tab: true },
       { id: 'history', label: 'Historial', icon: ICONS.history, tab: true },
       { id: 'progreso', label: 'Progreso', icon: ICONS.progreso },
+      { id: 'registro', label: 'Registro', icon: ICONS.alimentacion },
       { id: 'rutinas', label: 'Rutinas', icon: ICONS.rutinas, tab: true },
       { id: 'ejercicios', label: 'Ejercicios', icon: ICONS.ejercicios, tab: true },
       { id: 'ajustes', label: 'Ajustes', icon: ICONS.ajustes },
@@ -43,7 +47,7 @@ export const estado = () => ({
       { id: 'ejercicios', titulo: 'Ejercicios', art: ART.ejercicios, icon: ICONS.ejercicios },
       { id: 'progreso', titulo: 'Progreso', art: ART.progreso, icon: ICONS.progreso, desc: 'Fuerza, volumen, rodilla y récords' },
       { id: 'medidas', titulo: 'Medidas', art: ART.medidas, icon: ICONS.medidas, pronto: true, desc: 'Peso y cintura' },
-      { id: 'alimentacion', titulo: 'Alimentación', art: ART.alimentacion, icon: ICONS.alimentacion, pronto: true, desc: 'Comidas del día' },
+      { id: 'registro', titulo: 'Registro diario', art: ART.alimentacion, icon: ICONS.alimentacion, desc: 'Comidas, bebidas y eventos' },
       { id: 'ajustes', titulo: 'Ajustes', art: ART.ajustes, icon: ICONS.ajustes },
     ],
     setMode(m) { this.mode = m; document.documentElement.dataset.mode = m; lsSet('entreno.modo', m); },
@@ -91,7 +95,7 @@ export default {
       // Si se entró directo a #/rutinas/<id>, recién ahora están las rutinas para abrirla
       if (/^#\/rutinas\/./.test(location.hash) && !this.editRutina) this.applyRoute(false);
     },
-    async logout() { await this.sb.auth.signOut(); this.user = null; this.view = 'login'; },
+    async logout() { this.privBloquear(); await this.sb.auth.signOut(); this.user = null; this.view = 'login'; },
     // Navegar: agrega una entrada al historial del navegador y muestra la vista
     go(v, sub) {
       const h = '#/' + SLUG[v] + (sub ? '/' + sub : '');
@@ -108,6 +112,7 @@ export default {
       if (v === 'session' && !this.draft) v = 'home';
       const h = '#/' + SLUG[v] + (v === 'rutinas' && sub ? '/' + sub : '');
       if (location.hash !== h) history.replaceState(null, '', h);
+      if (v !== 'registro' && this.priv.abierto) this.privBloquear();
       this.view = v; this.editRutina = null;
       if (v === 'entrenar') this.fechaNueva = today();
       if (v === 'rutinas' && sub) {
@@ -117,6 +122,7 @@ export default {
       this.scrollTop();
       if (load && (v === 'history' || v === 'home')) this.loadHistory();
       if (v === 'progreso' && this.sb) this.loadProgreso();
+      if (v === 'registro' && this.sb) { this.reg = regVacio(this.reg.tipo); this.loadRegistros(); }
     },
     // Diálogo de confirmación propio: devuelve una promesa con true/false
     ask(opts) {

@@ -9,7 +9,7 @@ export const isoLocal = (d) => { const x = new Date(d); x.setMinutes(x.getMinute
 export const today = () => isoLocal(new Date());
 // Rutas: cada vista tiene su dirección (#/historial…), así funcionan
 // el botón Atrás, recargar la página y los accesos directos.
-export const ROUTES = { inicio: 'home', entrenar: 'entrenar', sesion: 'session', historial: 'history', rutinas: 'rutinas', ejercicios: 'ejercicios', progreso: 'progreso', ajustes: 'ajustes' };
+export const ROUTES = { inicio: 'home', entrenar: 'entrenar', sesion: 'session', historial: 'history', rutinas: 'rutinas', ejercicios: 'ejercicios', progreso: 'progreso', registro: 'registro', ajustes: 'ajustes' };
 // Grupos musculares: lista fija (texto libre generaba duplicados como isquios/isquiotibiales/piernas)
 export const GRUPOS = ['pecho', 'espalda', 'hombros', 'bíceps', 'tríceps', 'antebrazos', 'abdomen',
   'cuádriceps', 'isquios', 'glúteos', 'gemelos', 'aductores', 'abductores', 'otros'];

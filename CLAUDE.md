@@ -15,13 +15,14 @@ La idea es que el proyecto sea acumulativo: más módulos con el tiempo (progres
 
 ## Archivos
 
-- `index.html` — markup por vistas según `view` (`config`, `login`, `home`, `entrenar`, `session`, `history`, `progreso`, `rutinas`, `ejercicios`, `ajustes`).
+- `index.html` — markup por vistas según `view` (`config`, `login`, `home`, `entrenar`, `session`, `history`, `progreso`, `registro`, `rutinas`, `ejercicios`, `ajustes`).
 - `css/estilos.css` — tokens (claro/oscuro) y componentes.
 - `js/app.js` — punto de entrada: arma `app()` combinando los módulos y arranca Alpine. Falla si dos módulos definen el mismo nombre.
 - `js/nucleo.js` — `estado()` inicial + arranque, rutas, carga de datos y utilidades de formato.
 - `js/inicio.js`, `js/sesion.js`, `js/historial.js`, `js/rutinas.js`, `js/ejercicios.js` — métodos de cada vista (`export default { … }`).
 - `js/superseries.js`, `js/biblioteca.js` — lógica de superseries y de la referencia de técnica.
 - `js/progreso.js` — dashboard: trae todas las sesiones (de a 1000), calcula todo en el navegador y arma los gráficos como HTML (SVG solo para las líneas, que se estira; puntos y textos en HTML para que no se deformen). Los cálculos se memorizan fuera del estado reactivo. Fuerza estimada = Epley, salvo en ejercicios de `equipo = maquina`, que muestran peso máximo; por lado/por brazo cuentan ×2 en kg movidos. Récords: siempre históricos, "Nuevo" si se lograron en el período.
+- `js/registros.js` — registro diario (comidas, bebidas, eventos) y bloqueo con PIN de los eventos privados.
 - `js/util.js` (localStorage, fechas, rutas), `js/arte.js` (íconos y SVG).
 - `servidor.js` — servidor local sin dependencias, solo para probar.
 - `versionar.js` — pone `?v=<fecha>` en el CSS, en `js/app.js` y, vía import map, en todos los módulos de `js/` (bloque `<!-- versiones:inicio -->` de `index.html`, no editarlo a mano).
@@ -34,6 +35,7 @@ La idea es que el proyecto sea acumulativo: más módulos con el tiempo (progres
 `ejercicios` → `rutinas` → `rutina_ejercicios` (plantillas con series/reps por defecto)
 `sesiones` → `sesion_ejercicios` (con `reemplaza_ejercicio_id` + `motivo_cambio`) → `series` (`reps`, `peso_kg`, `modo_peso`: total/por_lado/por_brazo, `rir`).
 Grupos musculares: lista fija `GRUPOS` (`js/util.js`); se eligen con select (alta y ficha del ejercicio), nunca texto libre. La biblioteca se mapea con `GRUPO_DE`. Motivo de cambio: `plan` / `ocupada` / `molestia` / `otro` o null; sin preselección.
+`registros`: tabla única en formato largo para el día a día (`fecha`, `hora`, `tipo`: comida/bebida/habito/novedad/medida, `categoria`, `descripcion`, `cantidad`, `unidad`, `valor` 0–10, `privado`, `nota`). Un tipo nuevo no requiere tocar el esquema. Los eventos (`tipo = novedad`) se guardan con `privado = true`.
 Rodilla: `sesiones.rodilla_durante` y `rodilla_dia_siguiente` (0–10). Ejercicios marcan `carga_rodilla`.
 Superseries: `rutina_ejercicios.superserie` y `sesion_ejercicios.superserie` (letra A–Z o null). Ejercicios contiguos con la misma letra forman el grupo. En el front cada ítem lleva `junto` (unido al siguiente) y las letras se derivan con `letrasSuperserie()` al guardar; nunca se editan a mano. En una superserie el descanso arranca al marcar el último ejercicio del grupo. El último ítem nunca queda con `junto` (`soltarUltimo()`, aplicado en `persistDraft`, `moveIn` y al agregar); para sacar uno del medio usar `sacarDeSuperserie()`. `moveIn()` respeta los grupos: dentro del grupo reordena dejando las uniones por posición; en el borde mueve el grupo entero como bloque.
 Técnica: `ejercicios.imagen` (id de la biblioteca libre free-exercise-db, fotos desde GitHub raw, `REF_BASE`) y `ejercicios.video_url` (se abre afuera). La búsqueda traduce palabras comunes del español con `traducirBusqueda()`.
@@ -42,10 +44,11 @@ Técnica: `ejercicios.imagen` (id de la biblioteca libre free-exercise-db, fotos
 
 - Todo en **español**: nombres de tablas, columnas, variables de dominio y textos de UI (voseo rioplatense).
 - **Seguridad:** cada tabla tiene `user_id default auth.uid()` + RLS `solo_propios`. Toda tabla nueva DEBE seguir el mismo patrón (columna, grant a `authenticated`, policy). Nunca usar la clave `service_role` en el front.
-- `localStorage`: `entreno.cfg` (URL + clave pública de Supabase), `entreno.draft` (sesión en curso), `entreno.modo` (claro/oscuro).
+- `localStorage`: `entreno.cfg` (URL + clave pública de Supabase), `entreno.draft` (sesión en curso), `entreno.modo` (claro/oscuro), `entreno.pin` (huella del PIN del registro privado).
 - La sesión en curso vive en `entreno.draft` y solo sube a Supabase al tocar "Terminar y guardar". Solo se guardan las series marcadas como hechas. Para cerrar la sesión usar `closeDraft()`.
 - **Editar una sesión guardada:** `editSession()` (botón en Historial) la abre en la pantalla de sesión como borrador con `draft.edita = <id>` y `retro` siempre en true. Al guardar se inserta la versión nueva y recién después se borra la vieja (cascada): si falla el borrado queda duplicada, nunca perdida. "Última vez" excluye la sesión editada (`p_excluir_sesion`). Los ítems traídos llevan `guardado: true` para que "Última vez" no les cambie el modo de peso.
 - **Valores precargados:** cada serie lleva `pr` (reps sin tocar) y `pp` (peso de "Última vez" sin tocar); se ven claros y en cursiva (`.input.pre`) incluso marcados. `cascade()` los apaga en la serie tipeada y en las que recibe el valor. No se guardan en la base.
+- **Privacidad del registro:** registrar nunca pide PIN. Las filas `privado = true` solo se consultan después de desbloquear con el PIN (`privPin`) y se borran de memoria al cambiar de vista, al pasar la app a segundo plano o al cerrar sesión (`privBloquear`). El PIN es por dispositivo: huella SHA-256 con sal en `entreno.pin` (nunca el PIN en claro); tras 5 fallos u olvido se recrea confirmando la contraseña de la cuenta. Es un bloqueo de pantalla, no cifrado: lo que protege los datos en la base es login + RLS. Nada privado debe aparecer en inicio, historial, progreso ni exports por defecto.
 - **Cascada de series:** al tipear reps o peso en una serie, `cascade()` copia el valor a las siguientes que tenían el mismo valor previo (o vacías); corta en la primera distinta, saltea las marcadas y nunca toca las anteriores.
 - **Cargas atrasadas:** en Entrenar se elige Hoy / Ayer / otra fecha (nunca futura); en la sesión la fecha se puede cambiar. `draft.retro` se fija al empezar o al cambiar la fecha, no comparando con hoy (una sesión que cruza la medianoche conserva el cronómetro). Con `retro` no hay cronómetro ni descanso. "Última vez" no filtra por fecha: al cargar un día anterior puede precargar pesos de una sesión posterior.
 - **Navegación con hash:** cada vista tiene su dirección (`#/inicio`, `#/historial`, `#/rutinas/<id>`…), definida en `ROUTES`. Navegar siempre con `go(vista, sub?)`, nunca asignando `view` a mano (salvo `config` y `login`, que no tienen ruta). `applyRoute()` lee la URL; así funcionan el botón Atrás, recargar y los accesos directos.

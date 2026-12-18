@@ -10,22 +10,23 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- versiones:inicio (lo escribe versionar.js, no editar a mano) -->
-  <link rel="stylesheet" href="css/estilos.css?v=202612180139">
+  <link rel="stylesheet" href="css/estilos.css?v=202612180146">
   <script type="importmap">
   {
     "imports": {
-      "./js/app.js": "./js/app.js?v=202612180139",
-      "./js/arte.js": "./js/arte.js?v=202612180139",
-      "./js/biblioteca.js": "./js/biblioteca.js?v=202612180139",
-      "./js/ejercicios.js": "./js/ejercicios.js?v=202612180139",
-      "./js/historial.js": "./js/historial.js?v=202612180139",
-      "./js/inicio.js": "./js/inicio.js?v=202612180139",
-      "./js/nucleo.js": "./js/nucleo.js?v=202612180139",
-      "./js/progreso.js": "./js/progreso.js?v=202612180139",
-      "./js/rutinas.js": "./js/rutinas.js?v=202612180139",
-      "./js/sesion.js": "./js/sesion.js?v=202612180139",
-      "./js/superseries.js": "./js/superseries.js?v=202612180139",
-      "./js/util.js": "./js/util.js?v=202612180139"
+      "./js/app.js": "./js/app.js?v=202612180146",
+      "./js/arte.js": "./js/arte.js?v=202612180146",
+      "./js/biblioteca.js": "./js/biblioteca.js?v=202612180146",
+      "./js/ejercicios.js": "./js/ejercicios.js?v=202612180146",
+      "./js/historial.js": "./js/historial.js?v=202612180146",
+      "./js/inicio.js": "./js/inicio.js?v=202612180146",
+      "./js/nucleo.js": "./js/nucleo.js?v=202612180146",
+      "./js/progreso.js": "./js/progreso.js?v=202612180146",
+      "./js/registros.js": "./js/registros.js?v=202612180146",
+      "./js/rutinas.js": "./js/rutinas.js?v=202612180146",
+      "./js/sesion.js": "./js/sesion.js?v=202612180146",
+      "./js/superseries.js": "./js/superseries.js?v=202612180146",
+      "./js/util.js": "./js/util.js?v=202612180146"
     }
   }
   </script>
@@ -660,6 +661,161 @@
     </template>
 
     <!-- ---------------- Ajustes ---------------- -->
+    <!-- ---------------- Registro diario ---------------- -->
+    <template x-if="view === 'registro'">
+      <div class="page">
+        <div class="narrow">
+          <section class="page-head"><p class="micro muted">Día a día</p><h1 class="h1">Registro</h1></section>
+
+          <!-- Carga rápida: sin PIN -->
+          <div class="card stack">
+            <div class="seg">
+              <template x-for="t in regTipos()" :key="t.id"><button :class="reg.tipo === t.id && 'on'" @click="regSetTipo(t.id)" x-text="t.label"></button></template>
+            </div>
+            <div>
+              <label class="label" x-text="{ comida: 'Momento', bebida: '¿Qué tomaste?', novedad: '¿Qué pasó?' }[reg.tipo]"></label>
+              <div class="opts">
+                <template x-for="[k, l] in regCategorias()" :key="k"><button class="opt" :class="reg.categoria === k && 'on'" @click="regSetCategoria(k)" x-text="l"></button></template>
+              </div>
+            </div>
+
+            <template x-if="reg.tipo === 'comida'">
+              <input class="input" x-model="reg.descripcion" placeholder="¿Qué comiste? (ej.: yogur con avena)" enterkeyhint="done">
+            </template>
+
+            <template x-if="reg.tipo === 'bebida'">
+              <div>
+                <label class="label">Cantidad (opcional)</label>
+                <div class="row" style="gap:8px">
+                  <input class="input num" style="max-width:120px" type="number" inputmode="decimal" x-model="reg.cantidad" placeholder="—">
+                  <select class="input" style="max-width:120px" x-model="reg.unidad">
+                    <option value="ml">ml</option><option value="vasos">vasos</option><option value="tazas">tazas</option><option value="mates">mates</option>
+                  </select>
+                  <template x-if="reg.unidad === 'ml'">
+                    <div class="opts" style="margin:0">
+                      <template x-for="n in [250, 500, 1000]" :key="n"><button class="opt" :class="Number(reg.cantidad) === n && 'on'" @click="reg.cantidad = n" x-text="n"></button></template>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </template>
+
+            <template x-if="reg.tipo === 'novedad'">
+              <div class="stack">
+                <div>
+                  <label class="label">Intensidad (opcional)</label>
+                  <div class="knee">
+                    <template x-for="n in 11" :key="n"><button :class="reg.valor === n - 1 && kneeColor(n - 1)" @click="reg.valor = reg.valor === n - 1 ? null : n - 1" x-text="n - 1"></button></template>
+                  </div>
+                  <div class="knee-legend micro muted"><span>Leve</span><span>Fuerte</span></div>
+                </div>
+                <textarea class="input" x-model="reg.descripcion" placeholder="Detalle (opcional)"></textarea>
+                <p class="small muted">🔒 Se guarda como privado: para verlo después te pide el PIN.</p>
+              </div>
+            </template>
+
+            <div class="small muted">
+              <template x-if="!reg.otraFecha">
+                <span>Se registra ahora · <button class="link" @click="reg.otraFecha = true">cambiar día u hora</button></span>
+              </template>
+              <template x-if="reg.otraFecha">
+                <div class="row" style="gap:8px">
+                  <input class="input" type="date" :max="hoy()" x-model="reg.fecha">
+                  <input class="input" type="time" x-model="reg.hora">
+                </div>
+              </template>
+            </div>
+            <button class="btn btn-red btn-block" :disabled="regBusy" @click="regGuardar()"><span x-show="regBusy" class="spin"></span> Guardar</button>
+          </div>
+
+          <!-- Hoy (comidas y bebidas; los eventos no se listan acá) -->
+          <section style="margin-top:24px">
+            <div class="row" style="margin-bottom:8px">
+              <p class="micro muted grow">Hoy</p>
+              <p class="small muted" x-show="regAguaHoy()">Agua: <span class="num" x-text="(regAguaHoy() / 1000).toLocaleString('es-AR') + ' l'"></span></p>
+            </div>
+            <div class="card" style="padding:4px 20px">
+              <template x-if="!regHoy.length"><p class="muted small" style="padding:14px 0">Todavía no registraste nada hoy.</p></template>
+              <template x-for="r in regHoy" :key="r.id">
+                <div class="list-row">
+                  <span class="small muted num" style="width:44px" x-text="regHora(r)"></span>
+                  <span class="grow">
+                    <span style="font-weight:500" x-text="regEtiqueta(r) || (r.tipo === 'comida' ? 'Comida' : 'Bebida')"></span>
+                    <span class="small muted" x-show="r.descripcion || r.cantidad" x-text="' · ' + [r.descripcion, r.cantidad ? r.cantidad + ' ' + (r.unidad || '') : ''].filter(Boolean).join(' · ')"></span>
+                  </span>
+                  <button class="icon-btn" @click="regBorrar(r)" aria-label="Borrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                </div>
+              </template>
+            </div>
+          </section>
+
+          <!-- Eventos privados: solo se descargan después del PIN -->
+          <section style="margin-top:24px">
+            <p class="micro muted" style="margin-bottom:8px">Eventos privados</p>
+            <div class="card stack">
+              <template x-if="!priv.abierto && !priv.modo">
+                <div class="stack">
+                  <p class="muted small">🔒 Bloqueados. Se cargan recién cuando ponés el PIN y se vuelven a bloquear al salir.</p>
+                  <button class="btn btn-ghost btn-block" @click="privEmpezar()">Ver eventos</button>
+                </div>
+              </template>
+
+              <template x-if="priv.modo === 'pedir' || priv.modo === 'crear'">
+                <div class="stack">
+                  <label class="label" x-text="priv.modo === 'pedir' ? 'Ingresá tu PIN' : (priv.pin2 ? 'Repetí el PIN' : 'Creá un PIN (4 a 8 números) para este dispositivo')"></label>
+                  <input class="input num pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" x-model="priv.pin" x-init="$nextTick(() => $el.focus())" @keydown.enter="privPin()">
+                  <p class="small" style="color:var(--red)" x-show="priv.error" x-text="priv.error"></p>
+                  <button class="btn btn-red btn-block" @click="privPin()" x-text="priv.modo === 'pedir' ? 'Desbloquear' : (priv.pin2 ? 'Crear PIN' : 'Siguiente')"></button>
+                  <div class="row">
+                    <button class="link small grow" style="text-align:left" x-show="priv.modo === 'pedir'" @click="priv.modo = 'olvido'; priv.error = ''">Olvidé el PIN</button>
+                    <button class="link small" @click="privBloquear()">Cancelar</button>
+                  </div>
+                </div>
+              </template>
+
+              <template x-if="priv.modo === 'olvido'">
+                <div class="stack">
+                  <label class="label">Confirmá con la contraseña de tu cuenta para crear un PIN nuevo</label>
+                  <input class="input" type="password" autocomplete="current-password" x-model="priv.password" @keydown.enter="privConfirmarPassword()">
+                  <p class="small" style="color:var(--red)" x-show="priv.error" x-text="priv.error"></p>
+                  <button class="btn btn-red btn-block" @click="privConfirmarPassword()">Confirmar</button>
+                  <button class="link small" @click="privBloquear()">Cancelar</button>
+                </div>
+              </template>
+
+              <template x-if="priv.abierto">
+                <div>
+                  <div class="row" style="margin-bottom:4px">
+                    <p class="small muted grow">Últimos <span x-text="priv.dias"></span> días</p>
+                    <button class="btn btn-ghost btn-sm" @click="privBloquear()">🔒 Bloquear</button>
+                  </div>
+                  <template x-if="priv.estado === 'cargando'"><p class="muted small" style="padding:12px 0">Cargando…</p></template>
+                  <template x-if="priv.estado === 'ok' && !priv.lista.length"><p class="muted small" style="padding:12px 0">No hay eventos en este período.</p></template>
+                  <template x-for="g in privPorDia()" :key="g.fecha">
+                    <div style="margin-top:12px">
+                      <p class="micro muted" x-text="fmtDate(g.fecha)"></p>
+                      <template x-for="r in g.items" :key="r.id">
+                        <div class="list-row">
+                          <span class="small muted num" style="width:44px" x-text="regHora(r)"></span>
+                          <span class="grow">
+                            <span style="font-weight:500" x-text="regEtiqueta(r)"></span>
+                            <template x-if="r.valor !== null"><span class="tag" style="margin-left:6px"><span class="dot" :class="kneeColor(r.valor)"></span><span class="num" x-text="r.valor"></span></span></template>
+                            <span class="small muted" style="display:block" x-show="r.descripcion" x-text="r.descripcion"></span>
+                          </span>
+                          <button class="icon-btn" @click="regBorrar(r, true)" aria-label="Borrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                        </div>
+                      </template>
+                    </div>
+                  </template>
+                </div>
+              </template>
+            </div>
+          </section>
+          <div style="height:24px"></div>
+        </div>
+      </div>
+    </template>
+
     <template x-if="view === 'ajustes'">
       <div class="page">
         <div class="narrow">
@@ -813,6 +969,6 @@
   </div>
 </template>
 
-<script type="module" src="js/app.js?v=202612180139"></script>
+<script type="module" src="js/app.js?v=202612180146"></script>
 </body>
 </html>

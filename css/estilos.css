@@ -335,6 +335,15 @@ select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://ww
 .cal-d.hoy { outline: 1.5px solid var(--red); outline-offset: 1px; }
 .ss-tag.rec-nuevo { background: var(--red); color: #fff; margin-left: 6px; }
 
+/* ---------- Registro diario ---------- */
+.opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.opt { min-height: 36px; padding: 0 14px; border-radius: var(--r-btn); border: 1px solid var(--line); font-size: 14px; font-weight: 500; color: var(--muted); background: var(--surface); }
+.opt:hover { color: var(--text); }
+.opt.on { background: var(--text); border-color: var(--text); color: var(--surface); }
+.link { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+.input.pin { font-size: 24px; letter-spacing: .4em; text-align: center; max-width: 220px; }
+.dot.k-ok { background: var(--ok); } .dot.k-warn { background: var(--warn); } .dot.k-bad { background: var(--red); }
+
 /* Superseries: tarjetas pegadas, con barra lateral y etiqueta */
 .ss-tag { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .025em; text-transform: uppercase;
   padding: 1px 8px; border-radius: var(--r-sm); background: var(--text); color: var(--surface); margin-right: 6px; vertical-align: 1px; }

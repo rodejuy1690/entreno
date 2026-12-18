@@ -192,3 +192,34 @@ update public.ejercicios set grupo_muscular = case lower(trim(grupo_muscular))
 where grupo_muscular is not null;
 
 notify pgrst, 'reload schema';
+
+-- ---------------------------------------------------------------------
+-- Registro diario: una sola tabla flexible (formato "largo") para comidas,
+-- bebidas, eventos y lo que venga. Agregar un tipo nuevo no toca el esquema.
+-- privado = true: el front solo lo descarga después de pedir el PIN.
+-- ---------------------------------------------------------------------
+create table if not exists public.registros (
+  id           uuid primary key default gen_random_uuid(),
+  user_id      uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  fecha        date not null default current_date,
+  hora         time,
+  tipo         text not null check (tipo in ('comida','bebida','habito','novedad','medida')),
+  categoria    text,
+  descripcion  text,
+  cantidad     numeric,
+  unidad       text,
+  valor        smallint check (valor between 0 and 10),
+  privado      boolean not null default false,
+  nota         text,
+  created_at   timestamptz not null default now()
+);
+create index if not exists registros_user_fecha on public.registros (user_id, fecha desc);
+
+revoke all on public.registros from anon;
+grant select, insert, update, delete on public.registros to authenticated;
+alter table public.registros enable row level security;
+drop policy if exists "solo_propios" on public.registros;
+create policy "solo_propios" on public.registros for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+notify pgrst, 'reload schema';
