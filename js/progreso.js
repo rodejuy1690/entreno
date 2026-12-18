@@ -10,8 +10,12 @@ const sumarDias = (iso, n) => { const d = new Date(iso + 'T12:00'); d.setDate(d.
 const diasEntre = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5) + 1;
 // Por lado / por brazo: el peso anotado se mueve dos veces
 const factor = (modo) => (modo === 'por_lado' || modo === 'por_brazo' ? 2 : 1);
-// Fuerza estimada (1RM, fórmula de Epley): cuánto podrías levantar una sola vez
-const esMaquina = (e) => e?.equipo === 'maquina';
+// Fuerza estimada (1RM, fórmula de Epley): cuánto podrías levantar una sola vez.
+// Solo tiene sentido con peso libre (barra, mancuerna). En máquinas, poleas y el resto
+// (palancas, topes) se usa la mejor serie: el peso más alto y, a igual peso, más reps.
+const usaE1rm = (e) => e?.equipo === 'barra' || e?.equipo === 'mancuerna';
+const mejorSerie = (a, x) => (+x.peso_kg > +a.peso_kg || (+x.peso_kg === +a.peso_kg && x.reps > a.reps) ? x : a);
+const SERIES_MAX = 25; // escala de las barras de músculos (series por semana)
 const e1rm = (s) => (s.peso_kg > 0 && s.reps > 0 ? (s.reps === 1 ? +s.peso_kg : s.peso_kg * (1 + s.reps / 30)) : 0);
 const redondear = (n, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 const num = (n, d = 1) => redondear(n, d).toLocaleString('es-AR');
@@ -122,21 +126,23 @@ export default {
     const en = ses.filter((s) => s.fecha >= per.desde && s.fecha <= per.hasta);
     const prev = ses.filter((s) => s.fecha >= per.prevDesde && s.fecha <= per.prevHasta);
     const resumen = (lista) => {
-      let series = 0, vol = 0; const rod = [];
+      let series = 0; const rod = [];
       lista.forEach((s) => {
         if (s.rodilla_durante != null) rod.push(s.rodilla_durante);
-        s.sesion_ejercicios.forEach((se) => se.series.forEach((x) => { series++; vol += x.reps * x.peso_kg * factor(x.modo_peso); }));
+        s.sesion_ejercicios.forEach((se) => { series += se.series.length; });
       });
-      return { sesiones: lista.length, series, vol, rodilla: rod.length ? rod.reduce((a, b) => a + b, 0) / rod.length : null };
+      return { sesiones: lista.length, series, porSesion: lista.length ? series / lista.length : null, rodilla: rod.length ? rod.reduce((a, b) => a + b, 0) / rod.length : null };
     };
 
-    // Series por músculo (promedio por semana del período)
+    // Series por músculo: promedio por semana ENTRENADA (dividir por todas las semanas
+    // del período diluye el número si entrenaste solo algunas)
     const mus = {};
     en.forEach((s) => s.sesion_ejercicios.forEach((se) => {
       const g = exById[se.ejercicio_id]?.grupo_muscular || 'otros';
       mus[g] = (mus[g] || 0) + se.series.length;
     }));
-    const semanas = Math.max(1, per.dias / 7);
+    const semanasActivas = new Set(en.map((s) => mondayOf(s.fecha))).size;
+    const semanas = Math.max(1, semanasActivas);
     const musculos = Object.entries(mus).map(([g, n]) => ({ g, n, sem: n / semanas })).sort((a, b) => b.n - a.n);
 
     // Rodilla por sesión
@@ -152,25 +158,41 @@ export default {
     // Ejercicios hechos en el período, del más frecuente al menos (para el selector)
     const cuenta = {};
     en.forEach((s) => s.sesion_ejercicios.forEach((se) => { if (se.series.length) cuenta[se.ejercicio_id] = (cuenta[se.ejercicio_id] || 0) + 1; }));
-    const ejercicios = Object.entries(cuenta).sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ id, n, nombre: exById[id]?.nombre || '…' }));
+    const total = {};
+    ses.forEach((s) => s.sesion_ejercicios.forEach((se) => { if (se.series.length) total[se.ejercicio_id] = (total[se.ejercicio_id] || 0) + 1; }));
+    const ejercicios = Object.entries(cuenta).sort((a, b) => b[1] - a[1] || (total[b[0]] || 0) - (total[a[0]] || 0)).map(([id, n]) => ({ id, n, nombre: exById[id]?.nombre || '…' }));
 
-    // Récords históricos: no dependen del filtro; se marcan los logrados dentro del período.
-    // Con peso manda la fuerza estimada (en máquina, el peso máximo: la estimación no
-    // significa mucho con recorrido guiado y tope); sin peso (peso corporal), las repeticiones.
-    const mejor = {};
+    // Récords históricos: no dependen del filtro. Barra y mancuerna: fuerza estimada;
+    // el resto: mejor serie (peso, y a igual peso más reps); sin peso: repeticiones.
+    // "Primera vez" = la marca es de la primera sesión con ese ejercicio (no superó nada);
+    // "Nuevo" = superó una marca anterior dentro del período.
+    const mejor = {}, primera = {};
     ses.forEach((s) => s.sesion_ejercicios.forEach((se) => se.series.forEach((x) => {
-      const maq = esMaquina(exById[se.ejercicio_id]);
+      primera[se.ejercicio_id] ||= s.fecha;
+      const maq = !usaE1rm(exById[se.ejercicio_id]);
       const sinPeso = !(x.peso_kg > 0), val = sinPeso ? x.reps : maq ? +x.peso_kg + x.reps / 1000 : e1rm(x), m = mejor[se.ejercicio_id];
       if (!m || (m.sinPeso && !sinPeso) || (m.sinPeso === sinPeso && val > m.val)) mejor[se.ejercicio_id] = { val, sinPeso, maq, fecha: s.fecha, serie: x };
     })));
     const records = Object.entries(mejor)
-      .map(([id, m]) => ({ id, nombre: exById[id]?.nombre || '…', ...m, nuevo: m.fecha >= per.desde && m.fecha <= per.hasta }))
-      .sort((a, b) => (b.nuevo - a.nuevo) || a.nombre.localeCompare(b.nombre));
+      .map(([id, m]) => {
+        const esPrimera = m.fecha === primera[id];
+        return { id, nombre: exById[id]?.nombre || '…', ...m, primera: esPrimera, nuevo: !esPrimera && m.fecha >= per.desde && m.fecha <= per.hasta };
+      })
+      .sort((a, b) => b.fecha.localeCompare(a.fecha) || a.nombre.localeCompare(b.nombre));
+
+    // Constancia: se mide desde la primera sesión registrada (no castiga semanas de antes)
+    const inicio = ses.length && ses[0].fecha > per.desde ? ses[0].fecha : per.desde;
+    const semanasDesde = Math.max(1, Math.round((new Date(mondayOf(per.hasta)) - new Date(mondayOf(inicio))) / 6048e5) + 1);
+    const conSesion = new Set(ses.map((s) => mondayOf(s.fecha)));
+    let racha = 0;
+    for (let lunes = mondayOf(today()), k = 0; ; lunes = mondayOf(sumarDias(lunes, -1)), k++) {
+      if (conSesion.has(lunes)) racha++;
+      else if (k > 0) break; // la semana en curso sin sesiones todavía no corta la racha
+    }
 
     const val = {
-      per, r: resumen(en), rp: resumen(prev), musculos, maxMus: Math.max(1, ...musculos.map((m) => m.sem)),
-      rodilla, porDia, ejercicios, records,
-      semanasActivas: new Set(en.map((s) => mondayOf(s.fecha))).size,
+      per, r: resumen(en), rp: resumen(prev), musculos, escalaMus: Math.max(SERIES_MAX, Math.ceil(Math.max(0, ...musculos.map((m) => m.sem)))),
+      rodilla, porDia, ejercicios, records, semanasActivas, semanasDesde, racha,
     };
     memo = { clave, val };
     return val;
@@ -179,18 +201,19 @@ export default {
   // ---------- Resumen ----------
   progValor(campo) {
     const r = this.progDatos().r;
-    if (campo === 'vol') return fmtKg(r.vol);
+    if (campo === 'porSesion') return r.porSesion == null ? '—' : num(r.porSesion);
     if (campo === 'rodilla') return r.rodilla == null ? '—' : num(r.rodilla);
     return r[campo].toLocaleString('es-AR');
   },
   progDelta(campo) {
     const { r, rp } = this.progDatos();
-    if (r[campo] == null || rp[campo] == null) return 'Sin datos para comparar';
+    if (r[campo] == null) return 'Sin datos en el período';
+    if (rp[campo] == null) return 'Sin período anterior para comparar';
     if (!rp.sesiones && !r.sesiones) return 'Sin sesiones';
     const d = r[campo] - rp[campo];
     if (Math.abs(d) < 0.05) return 'Igual que el período anterior';
     const signo = d > 0 ? '+' : '−', abs = Math.abs(d);
-    const txt = campo === 'vol' ? fmtKg(abs) : campo === 'rodilla' ? num(abs) : abs.toLocaleString('es-AR');
+    const txt = campo === 'rodilla' || campo === 'porSesion' ? num(abs) : abs.toLocaleString('es-AR');
     return `${signo}${txt} vs. período anterior`;
   },
 
@@ -206,11 +229,13 @@ export default {
     const filas = ses.map((s) => ({ fecha: s.fecha, series: s.sesion_ejercicios.filter((se) => se.ejercicio_id === id).flatMap((se) => se.series) }))
       .filter((f) => f.series.length);
     const sinPeso = filas.every((f) => f.series.every((x) => !(x.peso_kg > 0)));
-    const maq = !sinPeso && esMaquina(this.ejercicios.find((e) => e.id === id));
+    const maq = !sinPeso && !usaE1rm(this.ejercicios.find((e) => e.id === id));
+    // Tonelaje del ejercicio en el período (por lado / por brazo cuentan doble)
+    const tonelaje = filas.reduce((t, f) => t + f.series.reduce((a, x) => a + x.reps * x.peso_kg * factor(x.modo_peso), 0), 0);
     const puntos = filas.map((f) => {
       if (sinPeso) { const m = Math.max(...f.series.map((x) => x.reps)); return { fecha: f.fecha, v: m, det: m + ' reps' }; }
       if (maq) {
-        const top = f.series.reduce((a, x) => (+x.peso_kg > +a.peso_kg || (+x.peso_kg === +a.peso_kg && x.reps > a.reps) ? x : a));
+        const top = f.series.reduce(mejorSerie);
         return { fecha: f.fecha, v: redondear(+top.peso_kg), det: `${num(top.peso_kg, 2)} kg × ${top.reps}` };
       }
       const top = f.series.reduce((a, x) => (e1rm(x) > e1rm(a) ? x : a));
@@ -219,7 +244,7 @@ export default {
     if (!puntos.length) return null;
     const primero = puntos[0], ultimo = puntos[puntos.length - 1];
     const cambio = puntos.length > 1 && primero.v ? ((ultimo.v - primero.v) / primero.v) * 100 : null;
-    return { puntos, sinPeso, maq, primero, ultimo, cambio, unidad: sinPeso ? 'reps' : 'kg' };
+    return { puntos, sinPeso, maq, tonelaje, primero, ultimo, cambio, unidad: sinPeso ? 'reps' : 'kg' };
   },
   progCambioTexto(s) {
     if (!s || s.cambio == null) return 'Hace falta más de una sesión con este ejercicio para ver la tendencia';
@@ -232,10 +257,15 @@ export default {
   progGraficoRodilla() { return graficoRodilla(this.progDatos().rodilla); },
   progRodillaSinCarga() { return !this.ejercicios.some((e) => e.carga_rodilla); },
   progMusculoTexto(m) { return num(m.sem) + ' / sem'; },
+  progMusculoBanda() { const e = this.progDatos().escalaMus; return `left:${(10 / e) * 100}%;width:${(10 / e) * 100}%`; },
+  progMusculoAncho(m) { return Math.min(100, (m.sem / this.progDatos().escalaMus) * 100); },
+  progTonelaje(s) { return s && !s.sinPeso ? 'Volumen en el período: ' + fmtKg(s.tonelaje) + ' (peso × reps)' : ''; },
+  progRecordsVisibles() { const r = this.progDatos().records; return this.prog.todosRecords ? r : r.slice(0, 5); },
   progCalendario() { const d = this.progDatos(); return calendario(d.per.desde, d.per.hasta, d.porDia); },
   progConstanciaTexto() {
-    const d = this.progDatos(), semanas = Math.max(1, d.per.dias / 7);
-    return `${num(d.r.sesiones / semanas)} sesiones por semana en promedio · entrenaste ${d.semanasActivas} de ${Math.ceil(semanas)} semanas`;
+    const d = this.progDatos();
+    const racha = d.racha ? ` · racha: ${d.racha} semana${d.racha === 1 ? '' : 's'} seguida${d.racha === 1 ? '' : 's'}` : '';
+    return `${num(d.r.sesiones / d.semanasDesde)} sesiones por semana · entrenaste ${d.semanasActivas} de ${d.semanasDesde} semana${d.semanasDesde === 1 ? '' : 's'}${racha}`;
   },
 
   // ---------- Récords ----------

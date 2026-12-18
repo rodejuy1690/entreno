@@ -10,24 +10,24 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- versiones:inicio (lo escribe versionar.js, no editar a mano) -->
-  <link rel="stylesheet" href="css/estilos.css?v=202612180201">
+  <link rel="stylesheet" href="css/estilos.css?v=202612180304">
   <script type="importmap">
   {
     "imports": {
-      "./js/app.js": "./js/app.js?v=202612180201",
-      "./js/arte.js": "./js/arte.js?v=202612180201",
-      "./js/biblioteca.js": "./js/biblioteca.js?v=202612180201",
-      "./js/ejercicios.js": "./js/ejercicios.js?v=202612180201",
-      "./js/exportar.js": "./js/exportar.js?v=202612180201",
-      "./js/historial.js": "./js/historial.js?v=202612180201",
-      "./js/inicio.js": "./js/inicio.js?v=202612180201",
-      "./js/nucleo.js": "./js/nucleo.js?v=202612180201",
-      "./js/progreso.js": "./js/progreso.js?v=202612180201",
-      "./js/registros.js": "./js/registros.js?v=202612180201",
-      "./js/rutinas.js": "./js/rutinas.js?v=202612180201",
-      "./js/sesion.js": "./js/sesion.js?v=202612180201",
-      "./js/superseries.js": "./js/superseries.js?v=202612180201",
-      "./js/util.js": "./js/util.js?v=202612180201"
+      "./js/app.js": "./js/app.js?v=202612180304",
+      "./js/arte.js": "./js/arte.js?v=202612180304",
+      "./js/biblioteca.js": "./js/biblioteca.js?v=202612180304",
+      "./js/ejercicios.js": "./js/ejercicios.js?v=202612180304",
+      "./js/exportar.js": "./js/exportar.js?v=202612180304",
+      "./js/historial.js": "./js/historial.js?v=202612180304",
+      "./js/inicio.js": "./js/inicio.js?v=202612180304",
+      "./js/nucleo.js": "./js/nucleo.js?v=202612180304",
+      "./js/progreso.js": "./js/progreso.js?v=202612180304",
+      "./js/registros.js": "./js/registros.js?v=202612180304",
+      "./js/rutinas.js": "./js/rutinas.js?v=202612180304",
+      "./js/sesion.js": "./js/sesion.js?v=202612180304",
+      "./js/superseries.js": "./js/superseries.js?v=202612180304",
+      "./js/util.js": "./js/util.js?v=202612180304"
     }
   }
   </script>
@@ -574,7 +574,7 @@
             <div class="stats prog-stats">
               <div class="stat"><p class="micro muted">Sesiones</p><p class="v num" x-text="progValor('sesiones')"></p><p class="delta" x-text="progDelta('sesiones')"></p></div>
               <div class="stat"><p class="micro muted">Series</p><p class="v num" x-text="progValor('series')"></p><p class="delta" x-text="progDelta('series')"></p></div>
-              <div class="stat"><p class="micro muted">Kg movidos</p><p class="v num" x-text="progValor('vol')"></p><p class="delta" x-text="progDelta('vol')"></p></div>
+              <div class="stat"><p class="micro muted">Series por sesión</p><p class="v num" x-text="progValor('porSesion')"></p><p class="delta" x-text="progDelta('porSesion')"></p></div>
               <div class="stat"><p class="micro muted">Rodilla · promedio</p><p class="v num"><span x-text="progValor('rodilla')"></span><small>/ 10</small></p><p class="delta" x-text="progDelta('rodilla')"></p></div>
             </div>
 
@@ -601,19 +601,20 @@
                       </div>
                     </template>
                   </div>
-                  <p class="small muted" style="margin-top:8px" x-text="progSerie()?.sinPeso ? 'Máximo de repeticiones por sesión (ejercicio sin peso).' : progSerie()?.maq ? 'Peso máximo por sesión. En máquina la fuerza estimada no es confiable (recorrido guiado, tope de placas).' : 'Fuerza estimada: lo que podrías levantar una vez, calculado con peso y repeticiones de tu mejor serie de cada sesión.'"></p>
+                  <p class="small muted" style="margin-top:8px" x-text="progSerie()?.sinPeso ? 'Máximo de repeticiones por sesión (ejercicio sin peso).' : progSerie()?.maq ? 'Mejor serie por sesión: el peso más alto (a igual peso, más repeticiones).' : 'Fuerza estimada: lo que podrías levantar una vez, calculado con peso y repeticiones de tu mejor serie de cada sesión.'"></p>
                   <div x-html="progGraficoEjercicio()"></div>
+                  <p class="small muted" x-show="progTonelaje(progSerie())" x-text="progTonelaje(progSerie())"></p>
                 </div>
               </template>
 
               <template x-if="progDatos().r.sesiones">
                 <div class="card">
                   <p class="micro muted">Series por músculo</p>
-                  <p class="small muted" style="margin:2px 0 8px">Promedio por semana en el período.</p>
+                  <p class="small muted" style="margin:2px 0 8px">Promedio por semana entrenada (<span x-text="progDatos().semanasActivas"></span>). La franja marca 10–20 series por semana.</p>
                   <template x-for="m in progDatos().musculos" :key="m.g">
                     <div class="mus-row">
                       <span class="mus-g" x-text="m.g"></span>
-                      <span class="mus-bar"><i :style="'width:' + (m.sem / progDatos().maxMus * 100) + '%'"></i></span>
+                      <span class="mus-bar"><b :style="progMusculoBanda()"></b><i :style="'width:' + progMusculoAncho(m) + '%'"></i></span>
                       <span class="num small muted" style="text-align:right" x-text="progMusculoTexto(m)"></span>
                     </div>
                   </template>
@@ -641,17 +642,21 @@
 
               <div class="card" :class="progDatos().r.sesiones && 'full-mobile'">
                 <p class="micro muted">Récords</p>
-                <p class="small muted" style="margin:2px 0 4px">Tu mejor marca de siempre en cada ejercicio. "Nuevo" = lograda en este período.</p>
+                <p class="small muted" style="margin:2px 0 4px">Tu mejor marca de siempre en cada ejercicio, de la más reciente a la más vieja. "Nuevo": superaste tu marca anterior en este período.</p>
                 <template x-if="!progDatos().records.length"><p class="muted small" style="padding:12px 0">Todavía no hay series guardadas.</p></template>
-                <template x-for="rec in progDatos().records" :key="rec.id">
+                <template x-for="rec in progRecordsVisibles()" :key="rec.id">
                   <div class="list-row">
                     <span class="grow">
                       <span style="font-weight:500" x-text="rec.nombre"></span>
                       <template x-if="rec.nuevo"><span class="ss-tag rec-nuevo">Nuevo</span></template>
+                      <template x-if="rec.primera"><span class="tag" style="margin-left:6px">Primera vez</span></template>
                       <span class="small muted" style="display:block" x-text="progRecordDetalle(rec)"></span>
                     </span>
                     <span class="num" style="font-weight:500" x-text="progRecordValor(rec)"></span>
                   </div>
+                </template>
+                <template x-if="progDatos().records.length > 5">
+                  <button class="link small" style="margin-top:10px" @click="prog.todosRecords = !prog.todosRecords" x-text="prog.todosRecords ? 'Ver menos' : 'Ver todos (' + progDatos().records.length + ')'"></button>
                 </template>
               </div>
             </div>
@@ -661,7 +666,6 @@
       </div>
     </template>
 
-    <!-- ---------------- Ajustes ---------------- -->
     <!-- ---------------- Registro diario ---------------- -->
     <template x-if="view === 'registro'">
       <div class="page">
@@ -760,6 +764,7 @@
       </div>
     </template>
 
+    <!-- ---------------- Ajustes ---------------- -->
     <template x-if="view === 'ajustes'">
       <div class="page">
         <div class="narrow">
@@ -996,6 +1001,6 @@
   </div>
 </template>
 
-<script type="module" src="js/app.js?v=202612180201"></script>
+<script type="module" src="js/app.js?v=202612180304"></script>
 </body>
 </html>

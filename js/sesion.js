@@ -201,6 +201,11 @@ export default {
       items.forEach((it, k) => { it.junto = !!(it.grupo && items[k + 1]?.grupo === it.grupo); });
       const letras = letrasSuperserie(items);
       if (!items.length) return this.notify('Marcá con ✓ al menos una serie', 'error');
+      // Si hubo ejercicios que cargan la rodilla, la escala es obligatoria (0 es un dato válido)
+      if (this.draft.rodilla_durante == null && items.some(it => this.ejercicios.find(e => e.id === it.ejercicio_id)?.carga_rodilla)) {
+        document.getElementById('fin-sesion')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return this.notify('Marcá cómo estuvo la rodilla (0 = nada)', 'error');
+      }
       const raras = this.seriesRaras(items);
       if (raras.length && !await this.ask({
         titulo: raras.length === 1 ? '¿Está bien este valor?' : '¿Están bien estos valores?',
