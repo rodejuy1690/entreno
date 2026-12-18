@@ -10,22 +10,22 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- versiones:inicio (lo escribe versionar.js, no editar a mano) -->
-  <link rel="stylesheet" href="css/estilos.css?v=202612170446">
+  <link rel="stylesheet" href="css/estilos.css?v=202612180049">
   <script type="importmap">
   {
     "imports": {
-      "./js/app.js": "./js/app.js?v=202612170446",
-      "./js/arte.js": "./js/arte.js?v=202612170446",
-      "./js/biblioteca.js": "./js/biblioteca.js?v=202612170446",
-      "./js/ejercicios.js": "./js/ejercicios.js?v=202612170446",
-      "./js/historial.js": "./js/historial.js?v=202612170446",
-      "./js/inicio.js": "./js/inicio.js?v=202612170446",
-      "./js/nucleo.js": "./js/nucleo.js?v=202612170446",
-      "./js/progreso.js": "./js/progreso.js?v=202612170446",
-      "./js/rutinas.js": "./js/rutinas.js?v=202612170446",
-      "./js/sesion.js": "./js/sesion.js?v=202612170446",
-      "./js/superseries.js": "./js/superseries.js?v=202612170446",
-      "./js/util.js": "./js/util.js?v=202612170446"
+      "./js/app.js": "./js/app.js?v=202612180049",
+      "./js/arte.js": "./js/arte.js?v=202612180049",
+      "./js/biblioteca.js": "./js/biblioteca.js?v=202612180049",
+      "./js/ejercicios.js": "./js/ejercicios.js?v=202612180049",
+      "./js/historial.js": "./js/historial.js?v=202612180049",
+      "./js/inicio.js": "./js/inicio.js?v=202612180049",
+      "./js/nucleo.js": "./js/nucleo.js?v=202612180049",
+      "./js/progreso.js": "./js/progreso.js?v=202612180049",
+      "./js/rutinas.js": "./js/rutinas.js?v=202612180049",
+      "./js/sesion.js": "./js/sesion.js?v=202612180049",
+      "./js/superseries.js": "./js/superseries.js?v=202612180049",
+      "./js/util.js": "./js/util.js?v=202612180049"
     }
   }
   </script>
@@ -784,7 +784,7 @@
     <div class="dialog" :class="dialog.nudge && 'nudge'" role="alertdialog" aria-modal="true" x-show="dialog.open" x-transition.opacity x-cloak
          @keydown.escape.window="dialog.open && answer(false)">
       <h3 class="h2" x-text="dialog.titulo"></h3>
-      <p class="muted" style="margin-top:8px" x-show="dialog.texto" x-text="dialog.texto"></p>
+      <p class="muted" style="margin-top:8px; white-space:pre-line" x-show="dialog.texto" x-text="dialog.texto"></p>
       <div class="row" style="margin-top:24px">
         <button class="btn btn-ghost grow" @click="answer(false)" x-text="dialog.cancelar"></button>
         <button class="btn btn-red grow" @click="answer(true)" x-text="dialog.ok"></button>
@@ -793,6 +793,6 @@
   </div>
 </template>
 
-<script type="module" src="js/app.js?v=202612170446"></script>
+<script type="module" src="js/app.js?v=202612180049"></script>
 </body>
 </html>

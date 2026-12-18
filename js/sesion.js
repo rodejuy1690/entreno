@@ -138,6 +138,21 @@ export default {
       lsSet(LS_DRAFT, null); this.restStart = null; this.go('home');
       this.draft = null;
     },
+    // Series hechas con valores probablemente mal tipeados: más de 40 reps, o un peso
+    // de más del doble de la mejor serie de "Última vez" (ej.: 225 en vez de 22,5).
+    seriesRaras(items) {
+      const MAX_REPS = 40, out = [];
+      items.forEach(it => {
+        const previo = Math.max(0, ...(it.ultima || []).map(u => Number(u.peso_kg) || 0));
+        it.series.forEach((s, j) => {
+          if (!s.hecha || !(s.reps > 0)) return;
+          const quien = `${it.nombre} · serie ${j + 1}: `;
+          if (s.reps > MAX_REPS) out.push(quien + s.reps + ' repeticiones');
+          if (previo > 0 && Number(s.peso_kg) > previo * 2) out.push(quien + `${s.peso_kg} ${this.unit(it.modo_peso)} (la última vez, ${previo})`);
+        });
+      });
+      return out;
+    },
     async finishSession() {
       const letrasAll = letrasSuperserie(this.draft.items);
       const items = this.draft.items.map((it, k) => ({ ...it, grupo: letrasAll[k], done: it.series.filter(s => s.hecha && s.reps > 0) })).filter(it => it.done.length);
@@ -145,6 +160,12 @@ export default {
       items.forEach((it, k) => { it.junto = !!(it.grupo && items[k + 1]?.grupo === it.grupo); });
       const letras = letrasSuperserie(items);
       if (!items.length) return this.notify('Marcá con ✓ al menos una serie', 'error');
+      const raras = this.seriesRaras(items);
+      if (raras.length && !await this.ask({
+        titulo: raras.length === 1 ? '¿Está bien este valor?' : '¿Están bien estos valores?',
+        texto: raras.join('\n'),
+        ok: 'Guardar igual', cancelar: 'Corregir',
+      })) return;
       this.busy = true;
       try {
         const { data: ses, error: e1 } = await this.sb.from('sesiones').insert({
