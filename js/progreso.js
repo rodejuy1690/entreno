@@ -11,6 +11,7 @@ const diasEntre = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T
 // Por lado / por brazo: el peso anotado se mueve dos veces
 const factor = (modo) => (modo === 'por_lado' || modo === 'por_brazo' ? 2 : 1);
 // Fuerza estimada (1RM, fórmula de Epley): cuánto podrías levantar una sola vez
+const esMaquina = (e) => e?.equipo === 'maquina';
 const e1rm = (s) => (s.peso_kg > 0 && s.reps > 0 ? (s.reps === 1 ? +s.peso_kg : s.peso_kg * (1 + s.reps / 30)) : 0);
 const redondear = (n, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 const num = (n, d = 1) => redondear(n, d).toLocaleString('es-AR');
@@ -154,11 +155,13 @@ export default {
     const ejercicios = Object.entries(cuenta).sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ id, n, nombre: exById[id]?.nombre || '…' }));
 
     // Récords históricos: no dependen del filtro; se marcan los logrados dentro del período.
-    // Con peso manda la fuerza estimada; sin peso (peso corporal), las repeticiones.
+    // Con peso manda la fuerza estimada (en máquina, el peso máximo: la estimación no
+    // significa mucho con recorrido guiado y tope); sin peso (peso corporal), las repeticiones.
     const mejor = {};
     ses.forEach((s) => s.sesion_ejercicios.forEach((se) => se.series.forEach((x) => {
-      const sinPeso = !(x.peso_kg > 0), val = sinPeso ? x.reps : e1rm(x), m = mejor[se.ejercicio_id];
-      if (!m || (m.sinPeso && !sinPeso) || (m.sinPeso === sinPeso && val > m.val)) mejor[se.ejercicio_id] = { val, sinPeso, fecha: s.fecha, serie: x };
+      const maq = esMaquina(exById[se.ejercicio_id]);
+      const sinPeso = !(x.peso_kg > 0), val = sinPeso ? x.reps : maq ? +x.peso_kg + x.reps / 1000 : e1rm(x), m = mejor[se.ejercicio_id];
+      if (!m || (m.sinPeso && !sinPeso) || (m.sinPeso === sinPeso && val > m.val)) mejor[se.ejercicio_id] = { val, sinPeso, maq, fecha: s.fecha, serie: x };
     })));
     const records = Object.entries(mejor)
       .map(([id, m]) => ({ id, nombre: exById[id]?.nombre || '…', ...m, nuevo: m.fecha >= per.desde && m.fecha <= per.hasta }))
@@ -203,15 +206,20 @@ export default {
     const filas = ses.map((s) => ({ fecha: s.fecha, series: s.sesion_ejercicios.filter((se) => se.ejercicio_id === id).flatMap((se) => se.series) }))
       .filter((f) => f.series.length);
     const sinPeso = filas.every((f) => f.series.every((x) => !(x.peso_kg > 0)));
+    const maq = !sinPeso && esMaquina(this.ejercicios.find((e) => e.id === id));
     const puntos = filas.map((f) => {
       if (sinPeso) { const m = Math.max(...f.series.map((x) => x.reps)); return { fecha: f.fecha, v: m, det: m + ' reps' }; }
+      if (maq) {
+        const top = f.series.reduce((a, x) => (+x.peso_kg > +a.peso_kg || (+x.peso_kg === +a.peso_kg && x.reps > a.reps) ? x : a));
+        return { fecha: f.fecha, v: redondear(+top.peso_kg), det: `${num(top.peso_kg, 2)} kg × ${top.reps}` };
+      }
       const top = f.series.reduce((a, x) => (e1rm(x) > e1rm(a) ? x : a));
       return { fecha: f.fecha, v: redondear(e1rm(top)), det: `${num(e1rm(top))} kg est. (${top.reps}×${num(top.peso_kg, 2)})` };
     });
     if (!puntos.length) return null;
     const primero = puntos[0], ultimo = puntos[puntos.length - 1];
     const cambio = puntos.length > 1 && primero.v ? ((ultimo.v - primero.v) / primero.v) * 100 : null;
-    return { puntos, sinPeso, primero, ultimo, cambio, unidad: sinPeso ? 'reps' : 'kg' };
+    return { puntos, sinPeso, maq, primero, ultimo, cambio, unidad: sinPeso ? 'reps' : 'kg' };
   },
   progCambioTexto(s) {
     if (!s || s.cambio == null) return 'Hace falta más de una sesión con este ejercicio para ver la tendencia';
@@ -231,7 +239,7 @@ export default {
   },
 
   // ---------- Récords ----------
-  progRecordValor(rec) { return rec.sinPeso ? rec.val + ' reps' : num(rec.val) + ' kg'; },
+  progRecordValor(rec) { return rec.sinPeso ? rec.val + ' reps' : rec.maq ? num(rec.serie.peso_kg, 2) + ' kg' : num(rec.val) + ' kg'; },
   progRecordDetalle(rec) {
     return (rec.sinPeso ? '' : `${rec.serie.reps}×${num(rec.serie.peso_kg, 2)} ${this.unit(rec.serie.modo_peso)} · `) + this.fmtDate(rec.fecha);
   },

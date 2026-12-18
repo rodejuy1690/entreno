@@ -22,6 +22,13 @@ export const MUSCULOS = {
   quadriceps: 'Cuádriceps', hamstrings: 'Isquiotibiales', glutes: 'Glúteos', calves: 'Gemelos',
   adductors: 'Aductores', abductors: 'Abductores', neck: 'Cuello',
 };
+// Músculo de la biblioteca → grupo de la lista fija (GRUPOS)
+export const GRUPO_DE = {
+  chest: 'pecho', lats: 'espalda', 'middle back': 'espalda', 'lower back': 'espalda', traps: 'espalda',
+  shoulders: 'hombros', biceps: 'bíceps', triceps: 'tríceps', forearms: 'antebrazos', abdominals: 'abdomen',
+  quadriceps: 'cuádriceps', hamstrings: 'isquios', glutes: 'glúteos', calves: 'gemelos',
+  adductors: 'aductores', abductors: 'abductores', neck: 'otros',
+};
 export const VACIAS = new Set(['de', 'con', 'en', 'a', 'al', 'la', 'el', 'los', 'las', 'y', 'del', 'para']);
 export const traducirBusqueda = (q) => {
   let t = norm(q);
@@ -90,7 +97,7 @@ export default {
       n.imagen = this.ficha.imagen; n.video_url = v;
       if (r) {
         if (!n.nombre.trim()) n.nombre = r.name;
-        if (!n.grupo_muscular.trim() && r.musculos[0]) n.grupo_muscular = (MUSCULOS[r.musculos[0]] || r.musculos[0]).toLowerCase();
+        if (!n.grupo_muscular && r.musculos[0]) n.grupo_muscular = GRUPO_DE[r.musculos[0]] || 'otros';
         n.equipo = { barbell: 'barra', 'e-z curl bar': 'barra', dumbbell: 'mancuerna', kettlebells: 'mancuerna', cable: 'polea', machine: 'maquina', 'body only': 'peso_corporal' }[r.equipo] || 'otro';
       }
       this.ficha.open = false;

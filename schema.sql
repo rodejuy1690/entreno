@@ -67,7 +67,7 @@ create table if not exists public.sesion_ejercicios (
   ejercicio_id            uuid not null references public.ejercicios(id) on delete restrict,
   orden                   int not null default 0,
   reemplaza_ejercicio_id  uuid references public.ejercicios(id) on delete set null,
-  motivo_cambio           text check (motivo_cambio in ('ocupada','molestia','otro')),
+  motivo_cambio           text check (motivo_cambio in ('plan','ocupada','molestia','otro')),
   notas                   text
 );
 
@@ -165,3 +165,30 @@ $$;
 
 revoke all on function public.ultima_vez(uuid, uuid) from public, anon;
 grant execute on function public.ultima_vez(uuid, uuid) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- Motivo de cambio "plan" (variante prevista, no por máquina ocupada)
+-- ---------------------------------------------------------------------
+alter table public.sesion_ejercicios drop constraint if exists sesion_ejercicios_motivo_cambio_check;
+alter table public.sesion_ejercicios add constraint sesion_ejercicios_motivo_cambio_check
+  check (motivo_cambio in ('plan','ocupada','molestia','otro'));
+
+-- ---------------------------------------------------------------------
+-- Grupos musculares normalizados a la lista fija del front (GRUPOS en js/util.js).
+-- Idempotente: lo que ya está normalizado queda igual.
+-- ---------------------------------------------------------------------
+update public.ejercicios set grupo_muscular = case lower(trim(grupo_muscular))
+    when 'piernas' then 'cuádriceps' when 'pierna' then 'cuádriceps' when 'cuadriceps' then 'cuádriceps'
+    when 'isquiotibiales' then 'isquios' when 'isquio' then 'isquios' when 'femorales' then 'isquios' when 'femoral' then 'isquios'
+    when 'gluteos' then 'glúteos' when 'glúteo' then 'glúteos' when 'gluteo' then 'glúteos'
+    when 'abdominales' then 'abdomen' when 'abdominal' then 'abdomen' when 'abs' then 'abdomen' when 'core' then 'abdomen'
+    when 'dorsales' then 'espalda' when 'dorsal' then 'espalda' when 'espalda media' then 'espalda' when 'espalda baja' then 'espalda'
+    when 'trapecios' then 'espalda' when 'trapecio' then 'espalda'
+    when 'hombro' then 'hombros' when 'deltoides' then 'hombros'
+    when 'biceps' then 'bíceps' when 'triceps' then 'tríceps' when 'antebrazo' then 'antebrazos'
+    when 'gemelo' then 'gemelos' when 'pantorrillas' then 'gemelos'
+    when 'aductor' then 'aductores' when 'abductor' then 'abductores' when 'cuello' then 'otros'
+    else lower(trim(grupo_muscular)) end
+where grupo_muscular is not null;
+
+notify pgrst, 'reload schema';

@@ -61,7 +61,8 @@ export default {
         key: uid(), ejercicio_id, nombre: this.exName(ejercicio_id),
         reemplaza_ejercicio_id: null, reemplaza_nombre: null, motivo_cambio: null,
         modo_peso: 'total', notas: '', ultima: null, reps_default: reps, junto: false,
-        series: Array.from({ length: nSeries }, () => ({ reps, peso_kg: null, hecha: false })),
+        // pr / pp: reps / peso precargados que todavía no tocaste (se ven más claros)
+        series: Array.from({ length: nSeries }, () => ({ reps, peso_kg: null, hecha: false, pr: true, pp: false })),
       };
     },
     async loadUltima(it) {
@@ -73,7 +74,7 @@ export default {
       if (it.ultima.length && !it.guardado) {
         it.modo_peso = it.ultima[0].modo_peso || 'total';
         it.series.forEach((se, j) => {
-          if (se.peso_kg == null && !se.hecha) se.peso_kg = Number((it.ultima[j] || it.ultima[it.ultima.length - 1]).peso_kg);
+          if (se.peso_kg == null && !se.hecha) { se.peso_kg = Number((it.ultima[j] || it.ultima[it.ultima.length - 1]).peso_kg); se.pp = true; }
         });
       }
       this.persistDraft();
@@ -96,19 +97,20 @@ export default {
       const vacio = (x) => x === null || x === undefined || x === '';
       const igual = (a, b) => (vacio(a) && vacio(b)) || Number(a) === Number(b);
       const nuevo = el.value === '' ? null : Number(el.value);
-      const viejo = el._old;
+      const viejo = el._old, marca = campo === 'reps' ? 'pr' : 'pp';
+      it.series[j][marca] = false;
       for (let k = j + 1; k < it.series.length; k++) {
         const s = it.series[k];
         if (s.hecha) continue;
         if (!igual(s[campo], viejo) && !vacio(s[campo])) break;
-        s[campo] = nuevo;
+        s[campo] = nuevo; s[marca] = false;
       }
       el._old = nuevo;
       this.persistDraft();
     },
     addSerie(it) {
       const last = it.series[it.series.length - 1];
-      it.series.push({ reps: last?.reps ?? it.reps_default, peso_kg: last?.peso_kg ?? null, hecha: false });
+      it.series.push({ reps: last?.reps ?? it.reps_default, peso_kg: last?.peso_kg ?? null, hecha: false, pr: last ? last.pr : true, pp: !!last?.pp });
       this.persistDraft();
     },
     moveItem(i, d) { this.moveIn(this.draft.items, i, d); this.persistDraft(); },
@@ -117,7 +119,7 @@ export default {
       if (!await this.ask({ titulo: '¿Quitar ' + it.nombre + '?', texto: n ? `Se ${n === 1 ? 'pierde la serie' : `pierden las ${n} series`} que marcaste.` : '', ok: 'Quitar' })) return;
       this.draft.items.splice(this.draft.items.indexOf(it), 1); this.persistDraft();
     },
-    openSwap(i) { this.swap = { open: true, index: i, motivo: 'ocupada', q: '', aplicar: false }; },
+    openSwap(i) { this.swap = { open: true, index: i, motivo: null, q: '', aplicar: false }; },
     async applyToRutina(prevId, newId) {
       const { error } = await this.sb.from('rutina_ejercicios').update({ ejercicio_id: newId })
         .eq('rutina_id', this.draft.rutina_id).eq('ejercicio_id', prevId);

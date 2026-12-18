@@ -1,5 +1,5 @@
 // Núcleo: estado de la app, arranque, rutas, datos y utilidades de formato
-import { LS_CFG, LS_DRAFT, lsGet, lsSet, isoLocal, today, ROUTES, SLUG } from './util.js';
+import { LS_CFG, LS_DRAFT, lsGet, lsSet, isoLocal, today, ROUTES, SLUG, GRUPOS } from './util.js';
 import { MUSCULOS } from './biblioteca.js';
 import { ICONS, ART } from './arte.js';
 
@@ -14,13 +14,13 @@ export const estado = () => ({
     draft: lsGet(LS_DRAFT),
     editRutina: null,
     newEx: { nombre: '', grupo_muscular: '', equipo: 'maquina', carga_rodilla: false, imagen: null, video_url: null },
-    swap: { open: false, index: -1, motivo: 'ocupada', q: '', aplicar: false },
+    swap: { open: false, index: -1, motivo: null, q: '', aplicar: false },
     ficha: { open: false, id: null, nombre: '', imagen: null, video_url: '', edit: false, q: '', explorar: false, musculo: '', limite: 40 },
-    MUSCULOS,
+    MUSCULOS, GRUPOS,
     refDb: { estado: null, items: [] },
     // Progreso: filtro de tiempo y sesiones cargadas (version sube en cada recarga)
     prog: { rango: 'mes', desde: '', hasta: '', ejercicio: null, estado: null, sesiones: [], version: 0 },
-    motivos: { ocupada: 'Ocupada', molestia: 'Molestia', otro: 'Otro' },
+    motivos: { plan: 'Plan', ocupada: 'Ocupada', molestia: 'Molestia', otro: 'Otro' },
     modos: [['total', 'Total'], ['por_lado', 'Por lado'], ['por_brazo', 'Por brazo']],
     mode: lsGet('entreno.modo') || 'light',
     now: Date.now(), restStart: null, fechaNueva: today(),

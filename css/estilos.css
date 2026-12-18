@@ -262,6 +262,10 @@ select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://ww
 .set-row.head { font-size: 12px; font-weight: 500; color: var(--faint); letter-spacing: .025em; text-transform: uppercase; }
 .set-row.head span { text-align: center; }
 .set-row.done .input { color: var(--muted); border-color: var(--line); }
+/* Valor precargado (rutina o "Última vez") que todavía no tocaste: claro y en cursiva,
+   también después de marcar la serie, para ver qué se guardó sin revisar */
+.set-row .input.pre { color: var(--faint); font-style: italic; font-weight: 400; }
+.motivo-sel { font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px dashed currentColor; padding: 0 2px; cursor: pointer; }
 .check { width: 48px; height: 48px; border-radius: var(--r-sm); border: 1.5px solid var(--input-line); display: grid; place-items: center; color: transparent; transition: all .15s; }
 .check svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .check.on { background: var(--text); border-color: var(--text); color: var(--surface); }
