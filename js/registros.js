@@ -2,7 +2,7 @@
 // Registrar es rápido y sin PIN. Los eventos son privados: se guardan con
 // privado = true y recién se descargan después de poner el PIN; al salir de la
 // vista o de la app se bloquean y se borran de memoria.
-import { lsGet, lsSet, today } from './util.js';
+import { lsGet, lsSet, today, isoLocal, mondayOf } from './util.js';
 
 const LS_PIN = 'entreno.pin';
 const INTENTOS = 5;
@@ -18,6 +18,8 @@ export const CATEGORIAS = {
   novedad: [['reflujo', 'Reflujo'], ['bano', 'Baño'], ['dolor', 'Dolor'], ['rodilla', 'Rodilla'], ['otro', 'Otro']],
 };
 const etiqueta = (tipo, cat) => (CATEGORIAS[tipo] || []).find(([k]) => k === cat)?.[1] || cat || '';
+const sumarDias = (iso, n) => { const d = new Date(iso + 'T12:00'); d.setDate(d.getDate() + n); return isoLocal(d); };
+const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const ahora = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 
 // Huella del PIN (SHA-256 con sal). Es un bloqueo de pantalla de este dispositivo,
@@ -53,7 +55,55 @@ export default {
       .order('hora', { ascending: true, nullsFirst: true }).order('created_at', { ascending: true });
     if (error) return this.notify('No se pudo cargar el registro: ' + error.message, 'error');
     this.regHoy = data || [];
+    this.loadSemana();
   },
+
+  // ---------- Semana (tabla de comidas y bebidas, sin privados) ----------
+  async loadSemana(lunes = this.regSemana.lunes || mondayOf(today())) {
+    const { data, error } = await this.sb.from('registros')
+      .select('fecha, hora, tipo, categoria, descripcion, cantidad, unidad')
+      .eq('privado', false).in('tipo', ['comida', 'bebida'])
+      .gte('fecha', lunes).lte('fecha', sumarDias(lunes, 6))
+      .order('fecha').order('hora', { ascending: true, nullsFirst: true });
+    if (error) return this.notify('No se pudo cargar la semana: ' + error.message, 'error');
+    this.regSemana = { lunes, filas: data || [] };
+  },
+  semanaMover(n) {
+    const lunes = sumarDias(this.regSemana.lunes, 7 * n);
+    if (lunes > mondayOf(today())) return;
+    this.loadSemana(lunes);
+  },
+  semanaEsActual() { return this.regSemana.lunes === mondayOf(today()); },
+  semanaTitulo() {
+    const l = this.regSemana.lunes; if (!l) return '';
+    return this.semanaEsActual() ? 'Esta semana' : `${this.fmtDate(l)} al ${this.fmtDate(sumarDias(l, 6))}`;
+  },
+  // Columnas: las categorías del tipo, y "Otro" solo si hay algo sin categoría o con una desconocida
+  semanaColumnas() {
+    const t = this.reg.tipo, base = CATEGORIAS[t] || [];
+    const extra = this.regSemana.filas.some((r) => r.tipo === t && !base.some(([k]) => k === r.categoria));
+    const cols = t === 'bebida' ? base.filter(([k]) => k !== 'otra') : base;
+    return [...cols, ...(extra || t === 'bebida' ? [['_otro', 'Otro']] : [])];
+  },
+  semanaDias() {
+    const l = this.regSemana.lunes, hoy = today();
+    if (!l) return [];
+    return DIAS.map((nombre, i) => { const f = sumarDias(l, i); return { f, nombre, num: +f.slice(8), hoy: f === hoy, futuro: f > hoy }; });
+  },
+  // Celda: comida = lo que comiste; bebida = totales por unidad (o cantidad de veces)
+  semanaCelda(fecha, col) {
+    const t = this.reg.tipo, base = (CATEGORIAS[t] || []).map(([k]) => k);
+    const rs = this.regSemana.filas.filter((r) => r.fecha === fecha && r.tipo === t &&
+      (col === '_otro' ? !base.includes(r.categoria) || r.categoria === 'otra' : r.categoria === col));
+    if (!rs.length) return '';
+    if (t === 'comida') return rs.map((r) => r.descripcion || '✓').join(' · ');
+    const tot = {}; let sinCant = 0;
+    rs.forEach((r) => { if (r.cantidad) tot[r.unidad || ''] = (tot[r.unidad || ''] || 0) + Number(r.cantidad); else sinCant++; });
+    const partes = Object.entries(tot).map(([u, n]) => (u === 'ml' && n >= 1000 ? (n / 1000).toLocaleString('es-AR') + ' l' : n.toLocaleString('es-AR') + (u ? ' ' + u : '')));
+    if (sinCant) partes.push('×' + sinCant);
+    return partes.join(' · ');
+  },
+  semanaVacia() { return !this.regSemana.filas.some((r) => r.tipo === this.reg.tipo); },
   regAguaHoy() {
     return this.regHoy.filter((r) => r.tipo === 'bebida' && r.categoria === 'agua' && r.unidad === 'ml')
       .reduce((n, r) => n + (Number(r.cantidad) || 0), 0);

@@ -10,24 +10,24 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- versiones:inicio (lo escribe versionar.js, no editar a mano) -->
-  <link rel="stylesheet" href="css/estilos.css?v=202612190319">
+  <link rel="stylesheet" href="css/estilos.css?v=202612190323">
   <script type="importmap">
   {
     "imports": {
-      "./js/app.js": "./js/app.js?v=202612190319",
-      "./js/arte.js": "./js/arte.js?v=202612190319",
-      "./js/biblioteca.js": "./js/biblioteca.js?v=202612190319",
-      "./js/ejercicios.js": "./js/ejercicios.js?v=202612190319",
-      "./js/exportar.js": "./js/exportar.js?v=202612190319",
-      "./js/historial.js": "./js/historial.js?v=202612190319",
-      "./js/inicio.js": "./js/inicio.js?v=202612190319",
-      "./js/nucleo.js": "./js/nucleo.js?v=202612190319",
-      "./js/progreso.js": "./js/progreso.js?v=202612190319",
-      "./js/registros.js": "./js/registros.js?v=202612190319",
-      "./js/rutinas.js": "./js/rutinas.js?v=202612190319",
-      "./js/sesion.js": "./js/sesion.js?v=202612190319",
-      "./js/superseries.js": "./js/superseries.js?v=202612190319",
-      "./js/util.js": "./js/util.js?v=202612190319"
+      "./js/app.js": "./js/app.js?v=202612190323",
+      "./js/arte.js": "./js/arte.js?v=202612190323",
+      "./js/biblioteca.js": "./js/biblioteca.js?v=202612190323",
+      "./js/ejercicios.js": "./js/ejercicios.js?v=202612190323",
+      "./js/exportar.js": "./js/exportar.js?v=202612190323",
+      "./js/historial.js": "./js/historial.js?v=202612190323",
+      "./js/inicio.js": "./js/inicio.js?v=202612190323",
+      "./js/nucleo.js": "./js/nucleo.js?v=202612190323",
+      "./js/progreso.js": "./js/progreso.js?v=202612190323",
+      "./js/registros.js": "./js/registros.js?v=202612190323",
+      "./js/rutinas.js": "./js/rutinas.js?v=202612190323",
+      "./js/sesion.js": "./js/sesion.js?v=202612190323",
+      "./js/superseries.js": "./js/superseries.js?v=202612190323",
+      "./js/util.js": "./js/util.js?v=202612190323"
     }
   }
   </script>
@@ -757,6 +757,33 @@
               </div>
             </section>
           </template>
+
+          <!-- Semana: filas = días (lunes a domingo), columnas = momentos o bebidas -->
+          <template x-if="reg.tipo !== 'novedad'">
+            <section style="margin-top:24px">
+              <div class="row" style="margin-bottom:8px">
+                <p class="micro muted grow" x-text="semanaTitulo()"></p>
+                <button class="icon-btn" @click="semanaMover(-1)" aria-label="Semana anterior"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+                <button class="icon-btn" @click="semanaMover(1)" :disabled="semanaEsActual()" :style="semanaEsActual() && 'opacity:.3'" aria-label="Semana siguiente"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+              </div>
+              <div class="card sem-card">
+                <div class="sem-scroll">
+                  <table class="sem">
+                    <thead><tr><th></th><template x-for="[k, l] in semanaColumnas()" :key="k"><th x-text="l"></th></template></tr></thead>
+                    <tbody>
+                      <template x-for="d in semanaDias()" :key="d.f">
+                        <tr :class="{ hoy: d.hoy, futuro: d.futuro }">
+                          <th><span x-text="d.nombre"></span> <span class="num" x-text="d.num"></span></th>
+                          <template x-for="[k] in semanaColumnas()" :key="k"><td x-text="semanaCelda(d.f, k)"></td></template>
+                        </tr>
+                      </template>
+                    </tbody>
+                  </table>
+                </div>
+                <p class="small muted" style="padding:10px 16px 14px" x-show="semanaVacia()" x-text="reg.tipo === 'comida' ? 'No hay comidas registradas esta semana.' : 'No hay bebidas registradas esta semana.'"></p>
+              </div>
+            </section>
+          </template>
           <div style="height:24px"></div>
         </div>
       </div>
@@ -999,6 +1026,6 @@
   </div>
 </template>
 
-<script type="module" src="js/app.js?v=202612190319"></script>
+<script type="module" src="js/app.js?v=202612190323"></script>
 </body>
 </html>

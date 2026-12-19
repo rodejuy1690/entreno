@@ -21,7 +21,7 @@ export const estado = () => ({
     refDb: { estado: null, items: [] },
     // Progreso: filtro de tiempo y sesiones cargadas (version sube en cada recarga)
     exp: { open: false, que: null, rango: 'mes', desde: '', hasta: '', tipos: 'ambos', busy: false },
-    reg: regVacio(), regHoy: [], regBusy: false,
+    reg: regVacio(), regHoy: [], regBusy: false, regSemana: { lunes: null, filas: [] },
     priv: { abierto: false, lista: [], dias: 30, modo: null, pin: '', pin2: '', error: '', password: '', estado: null },
     prog: { rango: 'mes', desde: '', hasta: '', ejercicio: null, estado: null, sesiones: [], version: 0, todosRecords: false },
     motivos: { plan: 'Plan', ocupada: 'Ocupada', molestia: 'Molestia', otro: 'Otro' },
