@@ -38,7 +38,8 @@ export default {
   // Los eventos no muestran opciones: solo intensidad y texto
   regCategorias() { return this.reg.tipo === 'novedad' ? [] : CATEGORIAS[this.reg.tipo] || []; },
   regEtiqueta(r) { return etiqueta(r.tipo, r.categoria) || { comida: 'Comida', bebida: 'Bebida', novedad: 'Evento' }[r.tipo] || ''; },
-  regSetTipo(t) { this.reg = regVacio(t); },
+  // Cambiar de pestaña conserva el día y la hora elegidos
+  regSetTipo(t) { const { fecha, hora, otraFecha } = this.reg; this.reg = { ...regVacio(t), fecha, hora, otraFecha }; },
   regSetCategoria(k) {
     this.reg.categoria = this.reg.categoria === k ? '' : k;
     if (this.reg.tipo === 'bebida' && this.reg.categoria === 'mate') this.reg.unidad = 'mates';
@@ -62,7 +63,11 @@ export default {
     if (r.tipo === 'comida' && !r.categoria && !r.descripcion.trim()) return this.notify('Elegí el momento o escribí qué comiste', 'error');
     if (r.tipo === 'bebida' && !r.categoria) return this.notify('Elegí qué tomaste', 'error');
     if (r.tipo === 'novedad' && r.valor == null && !r.descripcion.trim()) return this.notify('Poné la intensidad o qué pasó', 'error');
-    if (!r.fecha || r.fecha > today()) r.fecha = today();
+    // Sin tocar la fecha vale la de HOY al guardar (la app pudo quedar abierta desde ayer)
+    if (!r.otraFecha || !r.fecha || r.fecha > today()) r.fecha = today();
+    // Hora posterior a la actual con fecha de hoy: es de anoche (ej.: 23:50 cargado a las 00:10)
+    let ayer = false;
+    if (r.fecha === today() && r.hora && r.hora > ahora()) { r.fecha = this.daysAgo(1); ayer = true; }
     const privado = r.tipo === 'novedad';
     this.regBusy = true;
     const { error } = await this.sb.from('registros').insert({
@@ -73,7 +78,7 @@ export default {
     });
     this.regBusy = false;
     if (error) return this.notify('No se pudo guardar: ' + error.message, 'error');
-    this.notify('Guardado');
+    this.notify(ayer ? `Guardado para ayer a las ${r.hora}` : 'Guardado');
     this.reg = regVacio(r.tipo);
     if (privado) { if (this.priv.abierto) this.privCargar(); } else this.loadRegistros();
   },
