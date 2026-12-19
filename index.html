@@ -10,24 +10,24 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- versiones:inicio (lo escribe versionar.js, no editar a mano) -->
-  <link rel="stylesheet" href="css/estilos.css?v=202612190323">
+  <link rel="stylesheet" href="css/estilos.css?v=202612190326">
   <script type="importmap">
   {
     "imports": {
-      "./js/app.js": "./js/app.js?v=202612190323",
-      "./js/arte.js": "./js/arte.js?v=202612190323",
-      "./js/biblioteca.js": "./js/biblioteca.js?v=202612190323",
-      "./js/ejercicios.js": "./js/ejercicios.js?v=202612190323",
-      "./js/exportar.js": "./js/exportar.js?v=202612190323",
-      "./js/historial.js": "./js/historial.js?v=202612190323",
-      "./js/inicio.js": "./js/inicio.js?v=202612190323",
-      "./js/nucleo.js": "./js/nucleo.js?v=202612190323",
-      "./js/progreso.js": "./js/progreso.js?v=202612190323",
-      "./js/registros.js": "./js/registros.js?v=202612190323",
-      "./js/rutinas.js": "./js/rutinas.js?v=202612190323",
-      "./js/sesion.js": "./js/sesion.js?v=202612190323",
-      "./js/superseries.js": "./js/superseries.js?v=202612190323",
-      "./js/util.js": "./js/util.js?v=202612190323"
+      "./js/app.js": "./js/app.js?v=202612190326",
+      "./js/arte.js": "./js/arte.js?v=202612190326",
+      "./js/biblioteca.js": "./js/biblioteca.js?v=202612190326",
+      "./js/ejercicios.js": "./js/ejercicios.js?v=202612190326",
+      "./js/exportar.js": "./js/exportar.js?v=202612190326",
+      "./js/historial.js": "./js/historial.js?v=202612190326",
+      "./js/inicio.js": "./js/inicio.js?v=202612190326",
+      "./js/nucleo.js": "./js/nucleo.js?v=202612190326",
+      "./js/progreso.js": "./js/progreso.js?v=202612190326",
+      "./js/registros.js": "./js/registros.js?v=202612190326",
+      "./js/rutinas.js": "./js/rutinas.js?v=202612190326",
+      "./js/sesion.js": "./js/sesion.js?v=202612190326",
+      "./js/superseries.js": "./js/superseries.js?v=202612190326",
+      "./js/util.js": "./js/util.js?v=202612190326"
     }
   }
   </script>
@@ -767,19 +767,16 @@
                 <button class="icon-btn" @click="semanaMover(1)" :disabled="semanaEsActual()" :style="semanaEsActual() && 'opacity:.3'" aria-label="Semana siguiente"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
               </div>
               <div class="card sem-card">
-                <div class="sem-scroll">
-                  <table class="sem">
-                    <thead><tr><th></th><template x-for="[k, l] in semanaColumnas()" :key="k"><th x-text="l"></th></template></tr></thead>
-                    <tbody>
-                      <template x-for="d in semanaDias()" :key="d.f">
-                        <tr :class="{ hoy: d.hoy, futuro: d.futuro }">
-                          <th><span x-text="d.nombre"></span> <span class="num" x-text="d.num"></span></th>
-                          <template x-for="[k] in semanaColumnas()" :key="k"><td x-text="semanaCelda(d.f, k)"></td></template>
-                        </tr>
+                <template x-for="d in semanaDias()" :key="d.f">
+                  <div class="sem-dia" :class="{ hoy: d.hoy, futuro: d.futuro }">
+                    <span class="sem-fecha"><span x-text="d.nombre"></span> <span class="num" x-text="d.num"></span></span>
+                    <div class="grow">
+                      <template x-for="(it, k) in semanaItems(d.f)" :key="k">
+                        <p class="sem-item"><span class="num muted" x-text="it.hora || '—'"></span><span x-text="it.texto"></span></p>
                       </template>
-                    </tbody>
-                  </table>
-                </div>
+                    </div>
+                  </div>
+                </template>
                 <p class="small muted" style="padding:10px 16px 14px" x-show="semanaVacia()" x-text="reg.tipo === 'comida' ? 'No hay comidas registradas esta semana.' : 'No hay bebidas registradas esta semana.'"></p>
               </div>
             </section>
@@ -1026,6 +1023,6 @@
   </div>
 </template>
 
-<script type="module" src="js/app.js?v=202612190323"></script>
+<script type="module" src="js/app.js?v=202612190326"></script>
 </body>
 </html>

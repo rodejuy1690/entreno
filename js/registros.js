@@ -78,30 +78,16 @@ export default {
     const l = this.regSemana.lunes; if (!l) return '';
     return this.semanaEsActual() ? 'Esta semana' : `${this.fmtDate(l)} al ${this.fmtDate(sumarDias(l, 6))}`;
   },
-  // Columnas: las categorías del tipo, y "Otro" solo si hay algo sin categoría o con una desconocida
-  semanaColumnas() {
-    const t = this.reg.tipo, base = CATEGORIAS[t] || [];
-    const extra = this.regSemana.filas.some((r) => r.tipo === t && !base.some(([k]) => k === r.categoria));
-    const cols = t === 'bebida' ? base.filter(([k]) => k !== 'otra') : base;
-    return [...cols, ...(extra || t === 'bebida' ? [['_otro', 'Otro']] : [])];
-  },
   semanaDias() {
     const l = this.regSemana.lunes, hoy = today();
     if (!l) return [];
     return DIAS.map((nombre, i) => { const f = sumarDias(l, i); return { f, nombre, num: +f.slice(8), hoy: f === hoy, futuro: f > hoy }; });
   },
-  // Celda: comida = lo que comiste; bebida = totales por unidad (o cantidad de veces)
-  semanaCelda(fecha, col) {
-    const t = this.reg.tipo, base = (CATEGORIAS[t] || []).map(([k]) => k);
-    const rs = this.regSemana.filas.filter((r) => r.fecha === fecha && r.tipo === t &&
-      (col === '_otro' ? !base.includes(r.categoria) || r.categoria === 'otra' : r.categoria === col));
-    if (!rs.length) return '';
-    if (t === 'comida') return rs.map((r) => r.descripcion || '✓').join(' · ');
-    const tot = {}; let sinCant = 0;
-    rs.forEach((r) => { if (r.cantidad) tot[r.unidad || ''] = (tot[r.unidad || ''] || 0) + Number(r.cantidad); else sinCant++; });
-    const partes = Object.entries(tot).map(([u, n]) => (u === 'ml' && n >= 1000 ? (n / 1000).toLocaleString('es-AR') + ' l' : n.toLocaleString('es-AR') + (u ? ' ' + u : '')));
-    if (sinCant) partes.push('×' + sinCant);
-    return partes.join(' · ');
+  // Lo del día, ordenado por hora (sin hora primero): "08:30 · Desayuno · tostadas"
+  semanaItems(fecha) {
+    return this.regSemana.filas.filter((r) => r.fecha === fecha && r.tipo === this.reg.tipo)
+      .sort((a, b) => (a.hora || '').localeCompare(b.hora || ''))
+      .map((r) => ({ hora: this.regHora(r), texto: [this.regEtiqueta(r), r.descripcion, r.cantidad ? r.cantidad + ' ' + (r.unidad || '') : ''].filter(Boolean).join(' · ') }));
   },
   semanaVacia() { return !this.regSemana.filas.some((r) => r.tipo === this.reg.tipo); },
   regAguaHoy() {
