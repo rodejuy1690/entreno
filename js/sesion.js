@@ -119,7 +119,8 @@ export default {
       if (!await this.ask({ titulo: '¿Quitar ' + it.nombre + '?', texto: n ? `Se ${n === 1 ? 'pierde la serie' : `pierden las ${n} series`} que marcaste.` : '', ok: 'Quitar' })) return;
       this.draft.items.splice(this.draft.items.indexOf(it), 1); this.persistDraft();
     },
-    openSwap(i) { this.swap = { open: true, index: i, motivo: null, q: '', aplicar: false }; },
+    // destino: 'sesion' (agregar o cambiar en la sesión) o 'rutina' (agregar al editar una rutina)
+    openSwap(i, destino = 'sesion') { this.swap = { open: true, index: i, motivo: null, q: '', aplicar: false, destino }; },
     async applyToRutina(prevId, newId) {
       const { error } = await this.sb.from('rutina_ejercicios').update({ ejercicio_id: newId })
         .eq('rutina_id', this.draft.rutina_id).eq('ejercicio_id', prevId);
@@ -128,6 +129,7 @@ export default {
       this.loadCatalog();
     },
     pickExercise(e) {
+      if (this.swap.destino === 'rutina') { this.addToRutina(e.id); this.swap.open = false; return; }
       if (this.swap.index >= 0) {
         const it = this.draft.items[this.swap.index];
         if (this.swap.aplicar && this.draft.rutina_id && it.ejercicio_id !== e.id) this.applyToRutina(it.ejercicio_id, e.id);
